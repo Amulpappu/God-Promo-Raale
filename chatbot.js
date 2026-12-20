@@ -1,466 +1,240 @@
-/* Ask Ninja chatbot widget (built by our teammate, integrated into NoteNinja). */
+/* Ask Ninja: NoteNinja's assistant (first built by our teammate Keshav, rebuilt for v2).
+   Answers come from three places, in this order:
+   1. the student's own data: next class, today's or tomorrow's timetable, deadlines, matching notes, a study plan;
+   2. live AI (Gemini through our Supabase Edge Function "nn-ask"; the key never reaches the browser);
+   3. the FAQ, when live AI is not available. */
+(function () {
+  if (document.getElementById('nj-root')) return;
+  const NN = () => window.NN;
+  const FN_URL = 'https://rnsokogscsyjyoupajgg.supabase.co/functions/v1/nn-ask';
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const md = (t) => esc(t)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((#\/[\w/-]*)\)/g, '<a href="$2">$1</a>')
+    .replace(/^(?:[-*•]\s+)(.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>)(\n(?=<li>))?/gs, '$1')
+    .replace(/((?:<li>.*?<\/li>\s*)+)/gs, '<ul>$1</ul>')
+    .replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
 
-  (function () {
-    if (document.getElementById("campus-ai-widget-root")) return;
+  const root = document.createElement('div');
+  root.id = 'nj-root';
+  root.innerHTML = `
+    <button class="nj-launch" id="njLaunch" aria-label="Open Ask Ninja" aria-expanded="false">
+      <span class="nj-orb"><img src="assets/icon-192.png" alt=""></span><span class="nj-launch-text">Ask Ninja</span>
+    </button>
+    <section class="nj-panel" id="njPanel" role="dialog" aria-label="Ask Ninja assistant" hidden>
+      <header class="nj-head">
+        <span class="nj-avatar"><img src="assets/icon-192.png" alt=""></span>
+        <div class="nj-title"><b>Ask Ninja</b><small id="njMode"><i class="nj-dot"></i>Ready to help</small></div>
+        <button class="nj-icon" id="njClear" title="New chat" aria-label="Start a new chat">↺</button>
+        <button class="nj-icon" id="njClose" title="Close" aria-label="Close Ask Ninja">✕</button>
+      </header>
+      <div class="nj-log" id="njLog" aria-live="polite"></div>
+      <div class="nj-suggest" id="njSuggest" hidden></div>
+      <form class="nj-form" id="njForm">
+        <textarea id="njInput" rows="1" maxlength="800" placeholder="Ask a doubt, your next class…" aria-label="Message Ask Ninja"></textarea>
+        <button type="button" class="nj-icon nj-mic" id="njMic" title="Speak" aria-label="Speak your question">🎙️</button>
+        <button class="nj-send" id="njSend" aria-label="Send">➤</button>
+      </form>
+    </section>`;
+  document.body.appendChild(root);
+  const $ = (id) => document.getElementById(id);
+  const log = $('njLog'), input = $('njInput'), panel = $('njPanel'), sug = $('njSuggest');
+  let history = [];
+  let liveAI = null; // null = not tried yet
 
-    const style = document.createElement("style");
-    style.innerHTML = `
-      #campus-ai-widget-root {
-        position: fixed;
-        bottom: 24px;
-        right: 24px;
-        z-index: 999999;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      }
-      .cai-launcher {
-        background: linear-gradient(135deg, #4f46e5, #7c3aed, #ec4899);
-        color: white;
-        border: none;
-        border-radius: 50px;
-        padding: 14px 22px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.5);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        transition: transform 0.2s, box-shadow 0.2s;
-      }
-      .cai-launcher:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 15px 30px -5px rgba(79, 70, 229, 0.7);
-      }
-      .cai-pulse {
-        width: 8px;
-        height: 8px;
-        background: #10b981;
-        border-radius: 50%;
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-        animation: cai-pulse-anim 1.5s infinite;
-      }
-      @keyframes cai-pulse-anim {
-        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-        70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-      }
-      .cai-window {
-        width: 380px;
-        max-width: calc(100vw - 32px);
-        height: 540px;
-        max-height: calc(100vh - 48px);
-        background: #0f172a;
-        border: 1px solid #334155;
-        border-radius: 18px;
-        box-shadow: 0 20px 40px rgba(0,0,0,0.6);
-        display: none;
-        flex-direction: column;
-        overflow: hidden;
-        color: #f8fafc;
-      }
-      .cai-header {
-        background: linear-gradient(90deg, #1e1b4b, #312e81);
-        padding: 14px 18px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 1px solid #334155;
-      }
-      .cai-header-title {
-        font-size: 14px;
-        font-weight: 700;
-        color: #fff;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .cai-close {
-        background: none;
-        border: none;
-        color: #94a3b8;
-        font-size: 20px;
-        cursor: pointer;
-        line-height: 1;
-      }
-      .cai-close:hover { color: #fff; }
-      .cai-messages {
-        flex: 1;
-        overflow-y: auto;
-        padding: 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        background: #020617;
-        font-size: 13px;
-      }
-      .cai-msg {
-        max-width: 85%;
-        padding: 10px 14px;
-        border-radius: 14px;
-        line-height: 1.45;
-        white-space: pre-line;
-        word-break: break-word;
-      }
-      .cai-msg-bot {
-        background: #1e293b;
-        color: #e2e8f0;
-        border: 1px solid #334155;
-        align-self: flex-start;
-        border-bottom-left-radius: 2px;
-      }
-      .cai-msg-user {
-        background: #4f46e5;
-        color: white;
-        align-self: flex-end;
-        border-bottom-right-radius: 2px;
-      }
-      .cai-chips {
-        padding: 8px 12px;
-        background: #0f172a;
-        border-top: 1px solid #1e293b;
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-      }
-      .cai-chip {
-        background: #1e293b;
-        border: 1px solid #334155;
-        color: #94a3b8;
-        padding: 4px 10px;
-        border-radius: 8px;
-        font-size: 11px;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .cai-chip:hover {
-        background: #312e81;
-        color: #c7d2fe;
-        border-color: #4f46e5;
-      }
-      .cai-file-preview {
-        padding: 6px 12px;
-        background: #1e1b4b;
-        border-top: 1px solid #4338ca;
-        font-size: 11px;
-        color: #a5b4fc;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .cai-error {
-        padding: 6px 12px;
-        background: #450a0a;
-        border-top: 1px solid #dc2626;
-        font-size: 11px;
-        color: #fca5a5;
-      }
-      .cai-input-bar {
-        padding: 10px 12px;
-        background: #0f172a;
-        border-top: 1px solid #1e293b;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .cai-input {
-        flex: 1;
-        background: #020617;
-        border: 1px solid #334155;
-        color: #fff;
-        padding: 8px 12px;
-        border-radius: 10px;
-        font-size: 12px;
-        outline: none;
-      }
-      .cai-input:focus { border-color: #6366f1; }
-      .cai-btn-icon {
-        background: none;
-        border: none;
-        color: #94a3b8;
-        cursor: pointer;
-        font-size: 15px;
-        padding: 6px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .cai-btn-icon:hover { background: #1e293b; color: #fff; }
-      .cai-btn-icon.active { background: #e11d48; color: #fff; }
-      .cai-btn-send {
-        background: #4f46e5;
-        color: white;
-        border: none;
-        padding: 8px 12px;
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 12px;
-        cursor: pointer;
-      }
-      .cai-btn-send:hover { background: #4338ca; }
-    `;
-    document.head.appendChild(style);
+  // Hidden on the landing and sign-in pages.
+  const syncVisibility = () => {
+    const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
+    const hide = path === '/' || path === '/signin' || !NN() || !NN().me();
+    root.hidden = hide; if (hide) close();
+  };
+  window.addEventListener('hashchange', syncVisibility);
+  setTimeout(syncVisibility, 0);
 
-    const container = document.createElement("div");
-    container.id = "campus-ai-widget-root";
-    container.innerHTML = `
-      <button class="cai-launcher" id="caiLauncher">
-        <span class="cai-pulse"></span>
-        <span>Ask Ninja</span>
-      </button>
+  function open() { panel.hidden = false; root.classList.add('open'); $('njLaunch').setAttribute('aria-expanded', 'true'); if (!log.children.length) welcome(); setTimeout(() => input.focus(), 60); }
+  function close() { panel.hidden = true; root.classList.remove('open'); $('njLaunch').setAttribute('aria-expanded', 'false'); }
+  $('njLaunch').onclick = () => (panel.hidden ? open() : close());
+  $('njClose').onclick = close;
+  $('njClear').onclick = () => { history = []; log.innerHTML = ''; welcome(); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) close(); });
 
-      <div class="cai-window" id="caiWindow">
-        <div class="cai-header">
-          <div class="cai-header-title">
-            <span>🥷 Ask Ninja · NoteNinja Assistant</span>
-          </div>
-          <button class="cai-close" id="caiClose">&times;</button>
-        </div>
+  function bubble(html, who = 'bot', extra = '') {
+    const row = document.createElement('div');
+    row.className = `nj-row ${who}`;
+    row.innerHTML = who === 'bot' ? `<span class="nj-mini"><img src="assets/icon-192.png" alt=""></span><div class="nj-msg">${html}${extra}</div>` : `<div class="nj-msg">${html}</div>`;
+    log.appendChild(row); log.scrollTop = log.scrollHeight;
+    return row;
+  }
+  function typing() { return bubble('<span class="nj-typing"><i></i><i></i><i></i></span>'); }
+  function chips(list) { return `<div class="nj-chips">${list.map((c) => `<button type="button" class="nj-chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>`; }
+  log.addEventListener('click', (e) => { const c = e.target.closest('[data-ask]'); if (c) ask(c.dataset.ask); });
 
-        <div class="cai-messages" id="caiMessages">
-          <div class="cai-msg cai-msg-bot">
-            👋 Hi! I'm Ask Ninja, your NoteNinja assistant.<br><br>
-            • 🎙️ Speak your question<br>
-            • 📎 Attach notes/syllabus<br>
-            • 📅 Ask for a study schedule<br>
-            • 🔍 I scan this page live for you!
-          </div>
-        </div>
+  function welcome() {
+    const me = NN() && NN().me();
+    bubble(`Hi ${esc(me ? me.name.split(' ')[0] : 'there')} 👋 I'm <b>Ask Ninja</b>. Ask me a study doubt, or about your classes, deadlines and notes.`, 'bot',
+      chips(["What's my next class?", "What's due this week?", 'Find notes for Python', 'Make a study plan for me', 'How do I import my timetable?', 'Explain recursion simply']));
+  }
 
-        <div id="caiError" class="cai-error" style="display:none;"></div>
-        <div id="caiFilePreview" class="cai-file-preview" style="display:none;">
-          <span id="caiFileName"></span>
-          <button id="caiRemoveFile" style="background:none;border:none;color:#fff;cursor:pointer;">&times;</button>
-        </div>
-
-        <div class="cai-chips">
-          <div class="cai-chip" id="chipSchedule">📅 My Study Plan</div><div class="cai-chip" id="chipNotes">📚 DS notes</div>
-          <div class="cai-chip" id="chipScan">🔍 Scan This Page</div>
-          <div class="cai-chip" id="chipRules">🛡️ Upload Rules</div>
-        </div>
-
-        <div class="cai-input-bar">
-          <input type="file" id="caiFileInput" style="display:none;" accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg">
-          <button class="cai-btn-icon" id="caiFileBtn" title="Attach file">📎</button>
-          <button class="cai-btn-icon" id="caiMicBtn" title="Speak">🎙️</button>
-          <input type="text" class="cai-input" id="caiInput" placeholder="Ask: my plan, DSA notes, upload rules…">
-          <button class="cai-btn-send" id="caiSendBtn">Send</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(container);
-
-    const launcher = document.getElementById("caiLauncher");
-    const win = document.getElementById("caiWindow");
-    const closeBtn = document.getElementById("caiClose");
-    const messagesBox = document.getElementById("caiMessages");
-    const input = document.getElementById("caiInput");
-    const sendBtn = document.getElementById("caiSendBtn");
-    const fileBtn = document.getElementById("caiFileBtn");
-    const fileInput = document.getElementById("caiFileInput");
-    const micBtn = document.getElementById("caiMicBtn");
-    const errorBox = document.getElementById("caiError");
-    const previewBox = document.getElementById("caiFilePreview");
-    const fileNameSpan = document.getElementById("caiFileName");
-    const removeFileBtn = document.getElementById("caiRemoveFile");
-
-    let attachedFile = null;
-    let isListening = false;
-    let recognition = null;
-
-    launcher.onclick = () => { launcher.style.display = "none"; win.style.display = "flex"; };
-    closeBtn.onclick = () => { win.style.display = "none"; launcher.style.display = "flex"; };
-
-    function appendMessage(text, sender) {
-      const div = document.createElement("div");
-      div.className = "cai-msg " + (sender === "user" ? "cai-msg-user" : "cai-msg-bot");
-      div.innerText = text;
-      messagesBox.appendChild(div);
-      messagesBox.scrollTop = messagesBox.scrollHeight;
+  /* --- Google-style suggestions while typing --- */
+  let sel = -1;
+  input.addEventListener('input', () => {
+    input.style.height = 'auto'; input.style.height = Math.min(120, input.scrollHeight) + 'px';
+    const q = input.value.trim();
+    const hits = q.length >= 2 && window.NNFAQ ? window.NNFAQ.search(q, 4) : [];
+    sel = -1;
+    if (!hits.length) { sug.hidden = true; return; }
+    sug.innerHTML = hits.map((h, i) => `<button type="button" class="nj-sug" data-i="${i}" data-ask="${esc(h.q)}"><span>🔍</span>${esc(h.q)}</button>`).join('');
+    sug.hidden = false;
+  });
+  sug.addEventListener('click', (e) => { const b = e.target.closest('[data-ask]'); if (b) { sug.hidden = true; ask(b.dataset.ask); } });
+  input.addEventListener('keydown', (e) => {
+    const items = [...sug.querySelectorAll('.nj-sug')];
+    if (!sug.hidden && items.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items.forEach((b, i) => b.classList.toggle('on', i === sel)); return;
     }
-
-    function scanPageForQuery(query) {
-      const bodyText = document.body.innerText;
-      const lowerQuery = query.toLowerCase();
-      if (bodyText.toLowerCase().includes(lowerQuery)) {
-        return `✅ Yes! I scanned this webpage and found mentions of "${query}".\nCheck the resources and headings displayed on the page!`;
-      }
-      return null;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!sug.hidden && sel >= 0 && items[sel]) { sug.hidden = true; ask(items[sel].dataset.ask); } else $('njForm').requestSubmit();
     }
+  });
+  $('njForm').onsubmit = (e) => { e.preventDefault(); const q = input.value.trim(); if (q) ask(q); };
 
-    function botReply(userText, file) {
-      const text = userText.toLowerCase();
+  /* --- voice input --- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) $('njMic').hidden = true;
+  else $('njMic').onclick = () => {
+    const r = new SR(); r.lang = 'en-IN'; r.interimResults = false;
+    $('njMic').classList.add('rec'); r.start();
+    r.onresult = (ev) => { input.value = ev.results[0][0].transcript; input.dispatchEvent(new Event('input')); };
+    r.onend = () => $('njMic').classList.remove('rec');
+  };
 
-      if (file) {
-        appendMessage(`📄 Received: "${file.name}" (${(file.size/1024).toFixed(1)} KB)\n✅ File validated (under 10 MB, allowed format).\nWould you like me to generate a 5-day study timetable from this syllabus?`, "bot");
-        return;
-      }
+  /* --- the student's own data --- */
+  const DAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const nice = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+  async function myData() {
+    const me = NN().me(); if (!me) return { slots: [], tasks: [] };
+    const [slots, tasks] = await Promise.all([NN().rpc('nn_list_slots', { p_user: me.id }), NN().rpc('nn_list_assignments', { p_user: me.id })]);
+    return { slots, tasks };
+  }
+  const slotCard = (s) => `<div class="nj-card"><span class="nj-card-ico">${s.kind === 'lab' ? '🧪' : '📘'}</span><div><b>${esc(s.title)}</b><small>${DAYS[s.day]} · ${nice(s.start_time)}–${nice(s.end_time)}${s.venue ? ' · ' + esc(s.venue) : ''}</small></div></div>`;
+  const taskCard = (t) => { const h = Math.round((new Date(t.due_at) - Date.now()) / 3600e3); return `<div class="nj-card"><span class="nj-card-ico">${h < 0 ? '⚠️' : h < 24 ? '⏰' : '📝'}</span><div><b>${esc(t.title)}</b><small>${esc(t.subject || '')} · ${h < 0 ? 'overdue' : h < 24 ? `due in ${Math.max(1, h)} h` : 'due ' + new Date(t.due_at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></div></div>`; };
+  const resCard = (r) => `<a class="nj-card nj-res" href="#/resource/${r.id}"><span class="nj-card-ico">${r.type === 'previous_paper' ? '📝' : r.type === 'tips' ? '💡' : '📘'}</span><div><b>${esc(r.title)}</b><small>${esc(r.subject_code)} · Sem ${r.semester} · ${r.avg_stars ? '★ ' + r.avg_stars : 'new'}</small></div></a>`;
 
-      if (text.includes("scan") || text.includes("page") || text.includes("content")) {
-        const pageTitle = document.title || "Campus Platform";
-        const headings = Array.from(document.querySelectorAll("h1, h2, h3"))
-          .map(h => h.innerText.trim())
-          .filter(t => t.length > 0 && t.length < 65)
-          .slice(0, 6)
-          .join("\n• ");
-
-        appendMessage(`🔍 Live Page Scan Report:\nPage: ${pageTitle}\nResources detected on screen:\n• ${headings || "General Campus Hub"}`, "bot");
-        return;
-      }
-
-      if ((text.includes("schedule") || text.includes("plan") || text.includes("timetable")) && window.NN && window.NN.me()) {
-        personalPlan(); return;
-      }
-      if (window.NN && /(notes|paper|tips|find|resource)/.test(text) && !text.includes("rule") && !text.includes("upload")) {
-        findResources(userText); return;
-      }
-      if (text.includes("schedule") || text.includes("plan") || text.includes("timetable")) {
-        appendMessage(`📅 5-Day Smart Study Schedule:\n• Day 1: Core Concepts & Unit 1 Fundamentals (2.5 hrs)\n• Day 2: Unit 2 & 3 Key Algorithms & Flowcharts (3 hrs)\n• Day 3: Problem Solving & Numerical Derivations (3.5 hrs)\n• Day 4: Review Previous 3 Years' Solved Papers (3 hrs)\n• Day 5: Full Mock Revision & Formula Cheat-Sheets (2 hrs)\n💡 Tip: Take a 10-min break every 50 mins!`, "bot");
-        return;
-      }
-
-      if (text.includes("rule") || text.includes("upload") || text.includes("limit")) {
-        appendMessage(`🛡️ Campus Upload Rules:\n1. Formats: PDF, DOCX, PPTX, PNG, JPG (max 10 MB)\n2. Disallowed files (.exe, .zip) are rejected immediately\n3. Unverified uploads show 'Pending review' until a moderator approves them. Only approved resources show the Verified badge.`, "bot");
-        return;
-      }
-
-      const scanResult = scanPageForQuery(userText);
-      if (scanResult) {
-        appendMessage(scanResult, "bot");
-        return;
-      }
-
-      appendMessage(`🤖 I searched the page for "${userText}". You can ask me to prepare a study schedule, scan the page, or test file upload validation!`, "bot");
+  async function localAnswer(q) {
+    const t = q.toLowerCase();
+    const now = new Date(); const today = now.getDay() === 0 ? 7 : now.getDay(); const mins = now.getHours() * 60 + now.getMinutes();
+    if (/\b(next|upcoming)\b.*\b(class|lab|period|lecture)\b|\bwhat.*(class|lab).*(now|next)\b/.test(t)) {
+      const { slots } = await myData();
+      if (!slots.length) return { html: 'Your timetable is empty. Import it from a PDF or photo on the <a href="#/timetable">Timetable</a> page and I can tell you your next class.' };
+      const order = [];
+      for (let k = 0; k < 7; k++) { const d = ((today - 1 + k) % 7) + 1; slots.filter((s) => s.day === d && (k > 0 || toMin(s.end_time) > mins)).sort((a, b) => toMin(a.start_time) - toMin(b.start_time)).forEach((s) => order.push({ s, k })); }
+      const n = order[0]; if (!n) return { html: 'No more classes this week. 🎉' };
+      const live = n.k === 0 && toMin(n.s.start_time) <= mins;
+      const inMin = n.k === 0 ? toMin(n.s.start_time) - mins : null;
+      return { html: `${live ? 'You are in this class right now:' : n.k === 0 ? `Your next class starts in <b>${inMin >= 60 ? Math.floor(inMin / 60) + ' h ' + (inMin % 60) + ' min' : inMin + ' min'}</b>:` : `Your next class is on <b>${DAYS[n.s.day]}</b>:`}${slotCard(n.s)}` };
     }
-
-
-    async function personalPlan() {
-      const NN = window.NN, me = NN.me();
-      try {
-        const [slots, tasks] = await Promise.all([NN.rpc("nn_list_slots", { p_user: me.id }), NN.rpc("nn_list_assignments", { p_user: me.id })]);
-        const today = NN.isoDay(new Date());
-        const todays = slots.filter((s) => s.day === today);
-        const pending = tasks.filter((t) => !t.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
-        const overdue = pending.filter((t) => t.overdue);
-        let out = `📅 Your plan, ${me.name.split(" (")[0]}:\n`;
-        out += todays.length ? `\nToday (${NN.DAYS[today]}):\n` + todays.map((s) => `• ${s.start_time}–${s.end_time} ${s.title}${s.venue ? " (" + s.venue + ")" : ""}`).join("\n") : "\nNo classes today — a good day to study!";
-        if (overdue.length) out += `\n\n⚠️ Finish first (overdue):\n` + overdue.map((t) => `• ${t.title}`).join("\n");
-        const next = pending.filter((t) => !t.overdue).slice(0, 3);
-        if (next.length) out += `\n\n⏰ Next deadlines:\n` + next.map((t) => `• ${t.title} — ${new Date(t.due_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`).join("\n");
-        out += `\n\n💡 Suggested: study 50 min after your last class, then 10 min break. Start with the nearest deadline.`;
-        appendMessage(out, "bot");
-      } catch (e) { appendMessage("I couldn't load your timetable right now. Please try again.", "bot"); }
+    const dayAsk = /\btomorrow\b/.test(t) ? (today % 7) + 1 : /\btoday\b/.test(t) ? today : DAYS.findIndex((d, i) => i && t.includes(d.toLowerCase()));
+    if (dayAsk > 0 && /(class|lab|timetable|schedule|period)/.test(t)) {
+      const { slots } = await myData();
+      const list = slots.filter((s) => s.day === dayAsk).sort((a, b) => toMin(a.start_time) - toMin(b.start_time));
+      return { html: list.length ? `<b>${DAYS[dayAsk]}</b> · ${list.length} class${list.length > 1 ? 'es' : ''}${list.map(slotCard).join('')}` : `No classes or labs on ${DAYS[dayAsk]}. 🎉` };
     }
-    async function findResources(q) {
-      const words = q.toLowerCase().replace(/(notes|paper|papers|previous|tips|find|for|resource|resources|me|the|of|show|give)/g, " ").trim();
-      try {
-        const rows = await window.NN.rpc("nn_search_resources", { p_q: words || null, p_sort: "top" });
-        if (!rows.length) { appendMessage(`🔍 No approved resources found for "${words || q}". Try a subject name like "Data Structures".`, "bot"); return; }
-        appendMessage(`📚 Top resources for "${words || q}":\n` + rows.slice(0, 5).map((r) => `• ${r.title} (${window.NN.TYPES[r.type]}, ★ ${r.avg_stars ?? "–"})`).join("\n") + `\n\nOpen Resources to download them.`, "bot");
-      } catch (e) { appendMessage("Search is not available right now.", "bot"); }
+    if (/(due|deadline|assignment|homework|pending work|submit)/.test(t)) {
+      const { tasks } = await myData();
+      const open = tasks.filter((x) => !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+      return { html: open.length ? `You have <b>${open.length}</b> pending assignment${open.length > 1 ? 's' : ''}:${open.slice(0, 6).map(taskCard).join('')}` : 'Nothing pending. Add assignments on the <a href="#/timetable">Timetable</a> page and I will remind you 24 h and 1 h before.' };
     }
-
-    function handleSend() {
-      const text = input.value.trim();
-      if (!text && !attachedFile) return;
-
-      let displayMsg = text;
-      if (attachedFile) displayMsg += `\n[Attached: ${attachedFile.name}]`;
-
-      appendMessage(displayMsg, "user");
-      const currentFile = attachedFile;
-
-      input.value = "";
-      attachedFile = null;
-      previewBox.style.display = "none";
-      errorBox.style.display = "none";
-
-      setTimeout(() => {
-        botReply(text, currentFile);
-      }, 350);
+    if (/(study plan|plan for me|revision plan|schedule my study|how should i study)/.test(t)) {
+      const { slots, tasks } = await myData();
+      const subj = [...new Set(slots.map((s) => s.title.replace(/\s*\([A-Z0-9]+\)$/, '').replace(/\s*lab$/i, '')))].slice(0, 6);
+      const open = tasks.filter((x) => !x.done).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+      if (!subj.length && !open.length) return { html: 'Add your timetable or assignments first, then I can plan around them. Meanwhile: revise one unit a day, 45 minutes focus + 10 minutes break, and solve one previous paper each weekend.' };
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      return { html: `Here is a plan built from <b>your</b> week:<ul>${open.slice(0, 2).map((x) => `<li>First, finish <b>${esc(x.title)}</b> (${esc(x.subject || 'assignment')}).</li>`).join('')}${subj.map((s, i) => `<li><b>${days[i % 6]}</b> evening · 45 min on <b>${esc(s)}</b>, then 15 min of flash recall.</li>`).join('')}<li><b>Sunday</b> · one previous paper with a timer.</li></ul>`, extra: chips(['Find notes for ' + (subj[0] || 'my subject')]) };
     }
-
-    sendBtn.onclick = handleSend;
-    input.onkeydown = (e) => { if (e.key === "Enter") handleSend(); };
-
-    fileBtn.onclick = () => fileInput.click();
-    fileInput.onchange = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const ext = file.name.split('.').pop().toLowerCase();
-      const allowed = ['pdf', 'docx', 'pptx', 'png', 'jpg', 'jpeg'];
-
-      if (!allowed.includes(ext)) {
-        errorBox.innerText = `❌ Error: .${ext} files are rejected! Only PDF, DOCX, PPTX, PNG or JPG allowed.`;
-        errorBox.style.display = "block";
-        fileInput.value = "";
-        return;
-      }
-
-      if (file.size > 10 * 1024 * 1024) {
-        errorBox.innerText = `❌ Error: File size exceeds the 10 MB limit.`;
-        errorBox.style.display = "block";
-        fileInput.value = "";
-        return;
-      }
-
-      errorBox.style.display = "none";
-      attachedFile = file;
-      fileNameSpan.innerText = `📎 ${file.name}`;
-      previewBox.style.display = "flex";
-    };
-
-    removeFileBtn.onclick = () => {
-      attachedFile = null;
-      fileInput.value = "";
-      previewBox.style.display = "none";
-    };
-
-    const Speech = window.isSecureContext && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (Speech) {
-      recognition = new Speech();
-      recognition.lang = 'en-US';
-      recognition.onresult = (e) => {
-        input.value = e.results[0][0].transcript;
-        micBtn.classList.remove("active");
-        isListening = false;
-        handleSend();
-      };
-      recognition.onerror = () => {
-        micBtn.classList.remove("active");
-        isListening = false;
-      };
+    const find = t.match(/(?:find|get|show|need|want|search|any)\b.*?\b(?:notes?|papers?|question papers?|pyq|tips|resources?|material)\b(?:\s+(?:for|on|of|about))?\s*(.*)$/) || t.match(/^(?:notes?|papers?)\s+(?:for|on|of)\s+(.+)$/);
+    if (find) {
+      const topic = (find[1] || '').replace(/[?.!]/g, '').trim();
+      const rows = await NN().rpc('nn_search_resources', { p_q: topic || null, p_sort: 'top' });
+      return { html: rows.length ? `Top verified resources${topic ? ` for <b>${esc(topic)}</b>` : ''}:${rows.slice(0, 5).map(resCard).join('')}` : `No verified resources for <b>${esc(topic)}</b> yet. Ask a senior in <a href="#/community">Community</a>, or <a href="#/upload">upload</a> yours.` };
     }
+    if (/^(hi|hello|hey|hai|good (morning|evening|afternoon))\b/.test(t)) return { html: 'Hey! 👋 What are we studying today?', extra: chips(["What's my next class?", 'Find notes for DBMS', 'Explain Big-O notation']) };
+    if (/^(thanks|thank you|thx|ok|okay|cool)\b/.test(t)) return { html: 'Anytime! All the best. 🥷' };
+    return null;
+  }
 
-    micBtn.onclick = () => {
-      if (!recognition) {
-        appendMessage("🎙️ Voice input works best on Google Chrome or Microsoft Edge.", "bot");
-        return;
+  async function contextFor(q) {
+    const lines = [];
+    try {
+      const me = NN().me();
+      if (me) lines.push(`Student: ${me.name}, ${me.department || ''}, year ${me.year || ''}, role ${me.role || ''}.`);
+      const { slots, tasks } = await myData();
+      const d = new Date(); const today = d.getDay() === 0 ? 7 : d.getDay();
+      const todays = slots.filter((s) => s.day === today).map((s) => `${s.start_time}-${s.end_time} ${s.title}${s.venue ? ' @' + s.venue : ''}`);
+      lines.push(`Today is ${DAYS[today]} ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}. Today's classes: ${todays.join('; ') || 'none'}.`);
+      const open = tasks.filter((x) => !x.done).slice(0, 5).map((x) => `${x.title} (${x.subject || ''}) due ${new Date(x.due_at).toLocaleString('en-IN')}`);
+      if (open.length) lines.push(`Pending assignments: ${open.join('; ')}.`);
+      const kw = window.NNFAQ ? window.NNFAQ.words(q).slice(0, 4).join(' ') : '';
+      if (kw) {
+        const rows = await NN().rpc('nn_search_resources', { p_q: kw, p_sort: 'top' });
+        if (rows.length) lines.push(`Matching verified resources in NoteNinja: ${rows.slice(0, 4).map((r) => `"${r.title}" (${r.subject_code}, sem ${r.semester}, link #/resource/${r.id})`).join('; ')}.`);
       }
-      if (isListening) {
-        recognition.stop();
-        micBtn.classList.remove("active");
-        isListening = false;
-      } else {
-        recognition.start();
-        micBtn.classList.add("active");
-        isListening = true;
-      }
-    };
+    } catch { /* context is optional */ }
+    const faq = window.NNFAQ ? window.NNFAQ.search(q, 3) : [];
+    if (faq.length) lines.push('Relevant NoteNinja FAQ: ' + faq.map((f) => `Q: ${f.q} A: ${f.a.replace(/\*\*/g, '')}`).join(' | '));
+    return { text: lines.join('\n'), faq };
+  }
 
-    document.getElementById("chipSchedule").onclick = () => {
-      input.value = "Make my study plan";
-      handleSend();
-    };
-    document.getElementById("chipNotes").onclick = () => { input.value = "Find Data Structures notes"; handleSend(); };
-    document.getElementById("chipScan").onclick = () => {
-      input.value = "Scan this page";
-      handleSend();
-    };
-    document.getElementById("chipRules").onclick = () => {
-      input.value = "What are the upload validation rules?";
-      handleSend();
-    };
-  })();
-  
+  function setMode(ok) {
+    liveAI = ok;
+    $('njMode').innerHTML = ok ? '<i class="nj-dot"></i>Live AI · knows your timetable' : '<i class="nj-dot off"></i>Smart mode · your data + FAQ';
+  }
+
+  async function ask(q) {
+    input.value = ''; input.style.height = 'auto'; sug.hidden = true;
+    bubble(esc(q), 'user');
+    history.push({ role: 'user', text: q });
+    const wait = typing();
+    let html = '', extra = '';
+    try {
+      const local = await localAnswer(q);
+      if (local) { html = local.html; extra = local.extra || ''; }
+      else {
+        const ctx = await contextFor(q);
+        let answer = null;
+        if (liveAI !== false) {
+          try {
+            const r = await fetch(FN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: window.NN_KEY || '', Authorization: `Bearer ${window.NN_KEY || ''}` }, body: JSON.stringify({ question: q, history: history.slice(-7, -1), context: ctx.text }) });
+            const j = await r.json().catch(() => ({}));
+            if (r.ok && j.answer) { answer = j.answer; setMode(true); }
+            else if (r.status === 429) answer = j.error;
+            else setMode(false);
+          } catch { setMode(false); }
+        }
+        if (answer) {
+          html = md(answer);
+          if (ctx.faq[0]) extra = `<div class="nj-src">Related: ${ctx.faq.slice(0, 2).map((f) => `<button type="button" class="nj-chip sm" data-ask="${esc(f.q)}">${esc(f.q)}</button>`).join('')}</div>`;
+        } else if (ctx.faq.length) {
+          const f = ctx.faq[0];
+          html = `${md(f.a)}${f.link ? `<a class="nj-go" href="${f.link}">Open ${esc(f.cat)} →</a>` : ''}`;
+          if (ctx.faq.length > 1) extra = `<div class="nj-src">People also ask${chips(ctx.faq.slice(1).map((x) => x.q))}</div>`;
+        } else {
+          const rows = window.NNFAQ ? await NN().rpc('nn_search_resources', { p_q: window.NNFAQ.words(q).slice(0, 3).join(' ') || null, p_sort: 'top' }).catch(() => []) : [];
+          html = rows.length ? `I found these verified resources that may help:${rows.slice(0, 4).map(resCard).join('')}`
+            : "I can't answer that one in smart mode yet. Try asking about your classes, deadlines or notes, or post the doubt in your subject's <a href=\"#/community\">community</a>.";
+        }
+      }
+    } catch (e) { html = `Something went wrong: ${esc(e.message || e)}. Please try again.`; }
+    wait.remove();
+    const row = bubble(html, 'bot', extra);
+    row.querySelector('.nj-msg').classList.add('nj-in');
+    history.push({ role: 'bot', text: row.querySelector('.nj-msg').innerText.slice(0, 1200) });
+  }
+
+  window.NNAsk = { open, ask };
+})();

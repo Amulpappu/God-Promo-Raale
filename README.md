@@ -31,7 +31,9 @@
 - **Subject communities** grouped by semester, **connections** (connect / accept / reject) and **personal chat** with emoji and image/PDF attachments.
 - **Notification panel**, **dark and light mode**, landing page.
 - **Moderator panel**: live counts, pending approvals, all reports and a moderator-only chat.
-- **Ask Ninja** assistant: study plan from your own timetable and deadlines, finds top-rated notes, explains upload rules, page scan, voice input.
+- **Subject communities** in 13 departments: Discord-style rooms with Threads-style posts (doubt / tip / resource tags, images, replies, likes, pinned posts).
+- **Help search**: a search-engine style help page with instant suggestions, a quick answer, "People also ask" and matching verified notes.
+- **Ask Ninja** assistant: answers live questions with Gemini through a Supabase Edge Function (`supabase/functions/nn-ask`, key kept as a server secret), and instantly answers "next class", "what's due", "find notes for…" and "study plan" from the student's own data. Without the key it falls back to the FAQ.
 
 ## How it works
 
@@ -65,11 +67,12 @@ The browser never writes to tables directly, so the rules hold even if someone s
 
 ## Try it
 1. Open **https://noteninja-alpha.vercel.app** → **Sign in**.
-2. Use **Continue with Google / GitHub**, or a **Judge account**:
-   - *Judge – Senior* uploads a PDF (try `virus.exe` — rejected)
-   - *Judge – Moderator* approves it on the Moderate page
-   - *Judge – Junior* finds it with filters, previews, rates and downloads it
+2. **Continue with Google / GitHub** and fill in your profile.
+   - Upload a PDF on **Upload** (try `virus.exe` — rejected), a moderator approves it, then find it with the filters, preview, rate and download it.
 3. Open **Timetable** → **Try our sample timetable** (or drop your own PDF/photo) → check the preview → **Add to my timetable**. Then add an overlapping class to see the clash check.
+
+## Ask Ninja live AI (one-time setup)
+Supabase dashboard → **Edge Functions → Secrets** → add `GEMINI_API_KEY` (free key from Google AI Studio). Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`).
 
 ## Run locally
 No build step is needed:

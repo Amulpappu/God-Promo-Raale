@@ -99,7 +99,9 @@ $('#menuBtn').onclick = () => { const n = $('#nav'); const open = n.classList.to
 
 /* ---------- Router ---------- */
 const routes = [
-  [/^\/$/, 'home', () => (me ? renderDashboard() : renderLanding())],
+  [/^\/$/, '', renderLanding],
+  [/^\/dashboard$/, 'home', renderDashboard],
+  [/^\/help$/, 'help', renderHelp],
   [/^\/notes$/, 'notes', renderCatalogue],
   [/^\/upload$/, 'upload', renderUpload],
   [/^\/resource\/([\w-]+)$/, 'notes', renderResource],
@@ -121,6 +123,9 @@ async function router() {
   if (/error_description=/.test(location.hash)) { const q = new URLSearchParams(location.hash.slice(1)); toast(q.get('error_description') || 'Sign-in failed', true); location.hash = '#/signin'; return; }
   $('#nav').classList.remove('open');
   const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
+  document.body.classList.toggle('guest', !me);
+  document.body.classList.toggle('on-landing', path === '/');
+  if (!me && !['/', '/signin'].includes(path) && !/^\/signout/.test(path)) { location.replace('#/signin'); return; }
   for (const [re, nav, fn] of routes) {
     const m = path.match(re);
     if (m) {
@@ -139,20 +144,21 @@ window.addEventListener('hashchange', router);
 
 /* ---------- Sign in (demo environment) ---------- */
 async function renderSignIn() {
-  const users = await rpc('nn_list_users');
+  if (me) { location.replace('#/dashboard'); return; }
   app.innerHTML = `
-    <div class="signin-card card"><img src="assets/icon-192.png" alt="" width="72" height="72" style="border-radius:16px"><h1>Sign in to NoteNinja</h1><p class="muted">Use your Google or GitHub account.</p></div>
-    <div class="actions" style="margin-bottom:24px;justify-content:center"><button class="btn btn-oauth" data-oauth="google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button><button class="btn btn-oauth" data-oauth="github"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Continue with GitHub</button></div>
-    <h2>Judge accounts</h2><p class="muted small">Judges can try each role without signing up.</p>
-    <div class="users">${users.map((u) => `<button class="user-pick" data-id="${u.id}"><b>${esc(u.name)}</b><br><span class="muted small">${esc(u.role)} · ${esc(u.department)} · Year ${u.year}</span></button>`).join('')}</div>
-    <p class="muted small" style="text-align:center;margin-top:18px">New here? Continue with Google or GitHub — you'll create your profile (department, year, GitHub and LinkedIn) right after.</p>`;
+    <section class="auth">
+      <div class="auth-card card">
+        <div class="auth-logo"><span class="auth-ring"></span><img src="assets/icon-192.png" alt="" width="76" height="76"></div>
+        <h1>Welcome to NoteNinja</h1>
+        <p class="muted">Sign in with your Google or GitHub account. New here? You'll set up your profile (department, year, senior or junior) right after.</p>
+        <div class="auth-btns"><button class="btn btn-oauth" data-oauth="google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button><button class="btn btn-oauth" data-oauth="github"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Continue with GitHub</button></div>
+        <p class="small muted auth-note">🔒 We only read your name and email. Uploads are checked by moderators before anyone sees them.</p>
+      </div>
+    </section>`;
   app.querySelectorAll('[data-oauth]').forEach((b) => (b.onclick = () => {
+    b.classList.add('loading');
     const back = location.origin + location.pathname;
     location.href = `${SB_URL}/auth/v1/authorize?provider=${b.dataset.oauth}&redirect_to=${encodeURIComponent(back)}`;
-  }));
-  app.querySelectorAll('.user-pick').forEach((b) => (b.onclick = () => {
-    me = users.find((u) => u.id === b.dataset.id); store.set('nn_user', me);
-    toast(`Signed in as ${me.name}`); location.hash = me.role === 'moderator' ? '#/moderate' : '#/notes';
   }));
 }
 
@@ -165,7 +171,7 @@ async function finishOAuth() {
     const p = await rpc('nn_auth_profile', {}, token);
     if (p.needs_profile) return renderProfileSetup(p, token);
     me = { id: p.id, name: p.name, department: p.department, year: p.year, role: p.role };
-    store.set('nn_user', me); toast(`Welcome, ${me.name}`); location.hash = '#/'; router();
+    store.set('nn_user', me); toast(`Welcome, ${me.name}`); location.hash = '#/dashboard';
   } catch (e) { app.innerHTML = errorBox(e); }
 }
 function profileFields(p = {}) {
@@ -190,7 +196,7 @@ function renderProfileSetup(p, token) {
     try {
       const r = await rpc('nn_auth_create_profile', { p_name: f.get('name'), p_department: f.get('department'), p_year: Number(f.get('year')), p_role: f.get('role'), p_github: f.get('github'), p_linkedin: f.get('linkedin') }, token);
       me = { id: r.id, name: r.name, department: r.department, year: r.year, role: r.role };
-      store.set('nn_user', me); toast('Profile created'); location.hash = '#/';
+      store.set('nn_user', me); toast('Profile created'); location.hash = '#/dashboard';
     } catch (err) { $('#psErr').textContent = err.message; }
   };
 }
@@ -248,7 +254,7 @@ function renderLanding() {
         <span class="land-kicker"><img src="assets/icon-192.png" alt="" width="22" height="22"> Built for Rathinam Technical Campus</span>
         <h1 class="land-title"><span class="lt-line">Notes from seniors.</span><span class="lt-line lt-grad">Reminders that keep you on time.</span></h1>
         <p class="land-lead">One campus dashboard for Rathinam students. Find verified notes, previous papers and tips from seniors, and let your timetable remind you before every class, lab and deadline.</p>
-        <div class="actions"><a class="btn btn-glow" href="#/signin">Get started</a><a class="btn btn-quiet" href="#/notes">Browse resources</a></div>
+        <div class="actions">${me ? `<a class="btn btn-glow btn-lg" href="#/dashboard">Go to your dashboard</a><span class="land-hi">Signed in as <b>${esc(me.name)}</b></span>` : '<a class="btn btn-glow btn-lg" href="#/signin">Sign in to get started</a><span class="land-hi">Free for every Rathinam student</span>'}</div>
         <dl class="land-proof"><div><dt data-count="10">0</dt><dd>verified resources</dd></div><div><dt>2 in 1</dt><dd>challenges solved</dd></div><div><dt data-count="27">0</dt><dd>/27 tests passed</dd></div></dl>
       </div>
       <div class="orbit" id="orbit" aria-hidden="true">
@@ -276,11 +282,12 @@ function renderLanding() {
         <div class="card feat reveal"><span class="feat-ico">📚</span><h3>Verified resources</h3><p class="muted">Seniors share, moderators check, juniors trust what they download.</p></div>
         <div class="card feat reveal"><span class="feat-ico">📄</span><h3>Timetable from a PDF</h3><p class="muted">Upload your class timetable PDF or a photo of it. NoteNinja reads it and builds your week.</p></div>
         <div class="card feat reveal"><span class="feat-ico">⏰</span><h3>Reminders sent once</h3><p class="muted">15 minutes before class, 24 h and 1 h before deadlines. No duplicates, clash checks built in.</p></div>
-        <div class="card feat reveal"><span class="feat-ico">💬</span><h3>Communities & chat</h3><p class="muted">A room for every subject, connections with seniors, and personal chat with files.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">💬</span><h3>Subject communities</h3><p class="muted">Threads for every subject in 13 departments: doubts, tips, images, replies and likes.</p></div>
         <div class="card feat reveal"><span class="feat-ico">⭐</span><h3>Ratings that mean something</h3><p class="muted">Stars, likes and reviews push the most helpful notes to the top.</p></div>
-        <div class="card feat reveal"><span class="feat-ico">🥷</span><h3>Ask Ninja</h3><p class="muted">Your assistant builds a study plan from your real timetable and finds the right notes.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">🥷</span><h3>Ask Ninja</h3><p class="muted">Ask any study doubt. It also knows your timetable, your deadlines and the verified notes.</p></div>
       </div>
     </section>`;
+  app.insertAdjacentHTML('beforeend', `<section class="cta-band card reveal"><div><h2>Ready for your next exam?</h2><p class="muted">Your seniors' notes and your whole week, in one place.</p></div>${me ? '<a class="btn btn-glow btn-lg" href="#/dashboard">Open dashboard</a>' : '<a class="btn btn-glow btn-lg" href="#/signin">Sign in with Google</a>'}</section>`);
   startOrbit($('#orbit'));
   countUp(app);
   reveal(app);
@@ -335,6 +342,17 @@ function startOrbit(el) {
 app.addEventListener('pointermove', (e) => {
   const c = e.target.closest('.card'); if (!c) return;
   const b = c.getBoundingClientRect(); c.style.setProperty('--mx', `${e.clientX - b.left}px`); c.style.setProperty('--my', `${e.clientY - b.top}px`);
+});
+
+/* Click ripple on buttons and chips. */
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.btn, .btn-quiet, .chip, .act, .pill, .nj-chip, .nj-send, .feed-tabs button');
+  if (!b || b.disabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = b.getBoundingClientRect(); const d = Math.max(r.width, r.height);
+  const s = document.createElement('span'); s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+  b.style.overflow = 'hidden'; b.appendChild(s); setTimeout(() => s.remove(), 650);
 });
 
 /* Small helpers for motion: numbers count up, sections rise in once. */
@@ -776,7 +794,7 @@ async function renderTimetable() {
 /* ---------- Timetable import from a PDF or photo (reads it in the browser, see ttimport.js) ---------- */
 function bindImport(existing) {
   const out = $('#impOut'); const drop = $('#drop'); const input = $('#ttFile');
-  let rows = [];
+  let rows = []; let ptimes = [];
   const step = (text, p = 0) => { out.innerHTML = `<div class="imp-progress"><div class="spinner"></div><div><b>${esc(text)}</b><div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div></div></div>`; };
   const overlaps = (a, b) => a.day === b.day && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
   const clashes = (r, i, replace) => {
@@ -789,7 +807,9 @@ function bindImport(existing) {
   const draw = (info) => {
     const replace = $('#impReplace') ? $('#impReplace').checked : existing.length > 0;
     const daysFound = new Set(rows.map((r) => r.day)).size;
-    out.innerHTML = `
+    const times = info.needsTimes ? `<div class="alert alert-info imp-times"><b>⏱ Your timetable shows period numbers, not times.</b> We used the usual timings. Change them here and every row updates.
+      <div class="ptimes">${Array.from({ length: info.periods }, (_, k) => `<label><span>P${k + 1}</span><input type="time" data-pt="${k}" data-e="0" value="${ptimes[k][0]}"><input type="time" data-pt="${k}" data-e="1" value="${ptimes[k][1]}"></label>`).join('')}</div></div>` : '';
+    out.innerHTML = `${times}
       <div class="imp-head">
         <div><h3>✨ Found ${rows.length} classes and labs across ${daysFound} day${daysFound === 1 ? '' : 's'}</h3><p class="muted small">${info.how === 'ocr' ? 'Read from the image with text recognition. ' : ''}Check each row, fix anything that looks wrong, untick what you don't need, then add them.</p></div>
         <div class="actions">${existing.length ? `<label class="chk"><input type="checkbox" id="impReplace" ${replace ? 'checked' : ''}> Replace my current ${existing.length} entries</label>` : ''}<button class="btn btn-glow" id="impSave">Add ${rows.filter((r) => r.on).length} to my timetable</button></div>
@@ -805,6 +825,11 @@ function bindImport(existing) {
       </tbody></table></div>`;
     out.querySelectorAll('[data-i]').forEach((el) => (el.onchange = () => { const r = rows[el.dataset.i]; const f = el.dataset.f; r[f] = f === 'on' ? el.checked : f === 'day' ? Number(el.value) : el.value; draw(info); }));
     if ($('#impReplace')) $('#impReplace').onchange = () => draw(info);
+    out.querySelectorAll('[data-pt]').forEach((el) => (el.onchange = () => {
+      ptimes[el.dataset.pt][Number(el.dataset.e)] = el.value;
+      rows.forEach((r) => { if (r.p != null) { r.start = ptimes[r.p][0]; r.end = ptimes[r.pEnd][1]; } });
+      draw(info);
+    }));
     $('#impSave').onclick = async () => {
       const pick = rows.filter((r) => r.on);
       const rep = $('#impReplace') ? $('#impReplace').checked : false;
@@ -832,7 +857,12 @@ function bindImport(existing) {
     try {
       const res = await NNImport.importFile(file, step);
       rows = res.slots.map((s) => ({ ...s, on: true }));
-      if (!rows.length) { out.innerHTML = `<div class="alert alert-err" style="margin-top:12px">We couldn't find any periods in this file. Make sure it shows days (Monday…) and period times (9.00 – 9.50). A clear, straight photo works best. You can still add classes by hand below.</div>`; return; }
+      ptimes = Array.from({ length: res.periods || 0 }, (_, k) => [...(res.defaults[k] || res.defaults[res.defaults.length - 1])]);
+      if (!rows.length) {
+        out.innerHTML = `<div class="alert alert-err" style="margin-top:12px"><b>We couldn't find the timetable grid in this file.</b> NoteNinja needs to see the <b>day names</b> (Mon, Tuesday…) and the <b>period times</b> (9.00 – 9.50) or period numbers (I, II, III). Try the college PDF, or a straight, bright photo of only the table. You can still add classes by hand below.</div>
+          ${res.preview && res.preview.length ? `<details class="imp-read"><summary>See what NoteNinja could read (${res.how === 'ocr' ? 'text recognition' : 'PDF text'})</summary><pre>${esc(res.preview.join('\n'))}</pre></details>` : '<p class="small muted" style="margin-top:8px">No text could be read at all. The file may be blank or very blurry.</p>'}`;
+        return;
+      }
       draw(res);
     } catch (e) { out.innerHTML = `<div class="alert alert-err" style="margin-top:12px">${esc(e.message || 'Could not read this file')}</div>`; }
     finally { drop.classList.remove('busy'); }
@@ -873,49 +903,264 @@ async function checkReminders() {
 }
 setInterval(checkReminders, 30000);
 
-/* ---------- Community (subject rooms with teachers) ---------- */
-async function renderCommunities() {
-  const rows = await rpc('nn_communities', { p_user: me ? me.id : null });
-  const sems = [...new Set(rows.map((c) => c.semester))].sort((a, b) => a - b);
-  const topic = (n) => (/english/i.test(n) ? '🗣️' : /math|calculus|statistic|discrete|probab|numerical/i.test(n) ? '➗' : /physics|chem|electric|environment/i.test(n) ? '🔬' : '💻');
+/* ---------- Help: search NoteNinja like a search engine ---------- */
+async function renderHelp() {
+  const q0 = new URLSearchParams(location.hash.split('?')[1] || '').get('q') || '';
   app.innerHTML = `
-    <div class="head"><div><h1>Subject communities</h1><p class="muted">One room per subject, arranged by semester. Ask doubts and share tips with seniors.</p></div></div>
-    ${sems.map((sem) => `<section class="sem"><h2>Semester ${sem}</h2><div class="grid">${rows.filter((c) => c.semester === sem).map((c) => `<div class="card res-card">
-      <div class="row-badges"><span class="badge b-type">${topic(c.name)} ${esc(c.code)}</span>${c.joined ? '<span class="badge b-verified">Joined</span>' : ''}</div><h3>${esc(c.name)}</h3>
-      <div class="meta"><span>${esc(c.department)}</span><span>${c.members} member${c.members === 1 ? '' : 's'}</span></div>
-      <div class="actions" style="margin-top:6px">${c.joined || (me && me.role === 'moderator') ? `<a class="btn btn-sm" href="#/community/${c.id}">Open room</a>` : `<button class="btn btn-sm" data-join="${c.id}">Join</button>`}</div></div>`).join('')}</div></section>`).join('')}`;
-  app.querySelectorAll('[data-join]').forEach((b) => (b.onclick = async () => {
-    if (!me) { location.hash = '#/signin'; return; }
-    try { await rpc('nn_join_community', { p_user: me.id, p_subject: Number(b.dataset.join) }); location.hash = `#/community/${b.dataset.join}`; } catch (e) { toast(e.message, true); }
-  }));
-}
-async function renderCommunityRoom(sid) {
-  if (!me) return needSignIn('Community');
-  const subs = await subjects(); const s = subs.find((x) => String(x.id) === sid);
-  const teacher = me.role === 'moderator';
-  app.innerHTML = `<p class="small"><a href="#/community">← All communities</a></p>
-    <div class="card chat"><div class="list-row"><h2>${esc(s ? s.name : 'Community')}</h2><span class="muted small">${esc(s ? s.code : '')}</span></div>
-    <div class="chat-log" id="log"><p class="muted">Loading…</p></div>
-    <form class="chat-form" id="cf"><input name="body" maxlength="1000" placeholder="Ask a doubt or share a tip…" aria-label="Message"><button class="btn">Send</button></form><p class="err" id="cErr"></p></div>`;
-  const load = async () => {
-    try {
-      const msgs = await rpc('nn_community_feed', { p_user: me.id, p_subject: Number(sid) });
-      const log = $('#log'); if (!log) return;
-      const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-      log.innerHTML = msgs.length ? msgs.map((m) => `<div class="msg ${m.pinned ? 'pinned' : ''} ${m.user_name === me.name ? 'mine' : ''}"><div class="who"><b>${esc(m.user_name)}</b>${roleBadge(m.user_role)}${m.pinned ? '<span>📌 Pinned</span>' : ''}<span>${fmtDateTime(m.created_at)}</span>
-        ${teacher ? `<button class="btn btn-quiet btn-sm" data-pin="${m.id}" data-p="${!m.pinned}">${m.pinned ? 'Unpin' : 'Pin'}</button><button class="btn btn-quiet btn-sm" data-del="${m.id}">Delete</button>` : ''}</div><div class="body">${esc(m.body)}</div></div>`).join('')
-        : '<p class="muted">No messages yet. Start the conversation!</p>';
-      if (atBottom) log.scrollTop = log.scrollHeight;
-      log.querySelectorAll('[data-pin]').forEach((b) => (b.onclick = async () => { await rpc('nn_pin_message', { p_user: me.id, p_message: b.dataset.pin, p_pinned: b.dataset.p === 'true' }); load(); }));
-      log.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { await rpc('nn_delete_message', { p_user: me.id, p_message: b.dataset.del }); load(); }));
-    } catch (e) { $('#log').innerHTML = errorBox(e); }
+    <section class="srch ${q0 ? 'has-q' : ''}" id="srch">
+      <div class="srch-brand"><img src="assets/icon-192.png" alt="" width="44" height="44"><span>NoteNinja <b>Help</b></span></div>
+      <form class="srch-box" id="srchF" role="search" autocomplete="off">
+        <span class="srch-ico">🔍</span>
+        <input id="srchQ" value="${esc(q0)}" placeholder="Search help, notes and papers…" aria-label="Search NoteNinja" maxlength="120">
+        <button type="button" class="srch-x" id="srchX" aria-label="Clear" ${q0 ? '' : 'hidden'}>✕</button>
+        <div class="srch-ac" id="srchAc" hidden></div>
+      </form>
+      <div class="srch-quick" id="srchQuick">${['upload notes', 'import timetable', 'reminders', 'previous papers', 'file size limit', 'chat with a senior'].map((t) => `<button class="pill" data-q="${t}">${t}</button>`).join('')}</div>
+      <div id="srchOut"></div>
+    </section>`;
+  const input = $('#srchQ'), ac = $('#srchAc'), out = $('#srchOut');
+  const hl = (text, q) => { let h = esc(text); NNFAQ.words(q).filter((w) => w.length > 2).forEach((w) => { h = h.replace(new RegExp(`(${w.replace(/[^a-z0-9]/g, '')}[a-z]*)`, 'gi'), '<b>$1</b>'); }); return h; };
+  const plain = (t) => t.replace(/\*\*/g, '');
+  let acSel = -1;
+  input.oninput = () => {
+    const v = input.value.trim(); $('#srchX').hidden = !v; acSel = -1;
+    const hits = v.length >= 2 ? NNFAQ.search(v, 6) : [];
+    ac.innerHTML = hits.map((h) => `<button type="button" data-q="${esc(h.q)}"><span>🔍</span>${hl(h.q, v)}</button>`).join('');
+    ac.hidden = !hits.length;
   };
-  await load(); $('#log').scrollTop = $('#log').scrollHeight;
-  pollTimer = setInterval(load, 4000);
-  $('#cf').onsubmit = async (e) => {
-    e.preventDefault(); const inp = e.target.body;
-    try { await rpc('nn_post_community', { p_user: me.id, p_subject: Number(sid), p_body: inp.value }); inp.value = ''; $('#cErr').textContent = ''; await load(); $('#log').scrollTop = $('#log').scrollHeight; }
-    catch (err) { $('#cErr').textContent = err.message; }
+  input.onkeydown = (e) => {
+    const items = [...ac.querySelectorAll('button')];
+    if (!ac.hidden && items.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); acSel = (acSel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((b, i) => b.classList.toggle('on', i === acSel)); input.value = items[acSel].dataset.q; }
+    if (e.key === 'Escape') ac.hidden = true;
+  };
+  input.onblur = () => setTimeout(() => (ac.hidden = true), 150);
+  $('#srchX').onclick = () => { input.value = ''; input.oninput(); input.focus(); };
+  const go = (q) => { input.value = q; ac.hidden = true; history.replaceState(null, '', `#/help?q=${encodeURIComponent(q)}`); run(q); };
+  ac.onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) go(b.dataset.q); };
+  $('#srchQuick').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) go(b.dataset.q); };
+  $('#srchF').onsubmit = (e) => { e.preventDefault(); if (input.value.trim()) go(input.value.trim()); };
+  async function run(q) {
+    $('#srch').classList.add('has-q');
+    const t0 = performance.now();
+    const faq = NNFAQ.search(q, 8);
+    let res = [];
+    try { res = await rpc('nn_search_resources', { p_q: NNFAQ.words(q).join(' ') || q, p_sort: 'top' }); } catch { /* ignore */ }
+    const top = faq[0];
+    const secs = ((performance.now() - t0) / 1000).toFixed(2);
+    out.innerHTML = `
+      <p class="srch-stats">About ${faq.length + res.length} results (${secs} seconds)</p>
+      ${top ? `<div class="srch-answer card"><div class="srch-answer-h"><span>🥷</span> Quick answer</div><h3>${esc(top.q)}</h3><p>${plain(top.a)}</p>${top.link ? `<a href="${top.link}" class="small">Open ${esc(top.cat)} →</a>` : ''}
+        <button class="btn btn-quiet btn-sm srch-ai" data-ask="${esc(q)}">Ask Ninja for more</button></div>` : ''}
+      ${faq.length > 1 ? `<div class="srch-paa"><h3>People also ask</h3>${faq.slice(1, 5).map((f) => `<details><summary>${esc(f.q)}</summary><p>${plain(f.a)}</p>${f.link ? `<a href="${f.link}" class="small">Go to ${esc(f.cat)} →</a>` : ''}</details>`).join('')}</div>` : ''}
+      <div class="srch-results">
+        ${res.slice(0, 6).map((r) => `<article class="srch-r"><div class="srch-crumb"><span class="srch-fav">${r.type === 'previous_paper' ? '📝' : r.type === 'tips' ? '💡' : '📘'}</span><span>NoteNinja<br><small>resources › ${esc(r.subject_code)} › sem ${r.semester}</small></span></div>
+          <a class="srch-title" href="#/resource/${r.id}">${hl(r.title, q)}</a><p>${hl(r.description || `${TYPES[r.type]} for ${r.subject_name}`, q)} <span class="muted">· ${r.avg_stars ? '★ ' + r.avg_stars : 'Verified'} · by ${esc(r.uploader_name)}</span></p></article>`).join('')}
+        ${faq.slice(5).map((f) => `<article class="srch-r"><div class="srch-crumb"><span class="srch-fav">❓</span><span>NoteNinja Help<br><small>help › ${esc(f.cat.toLowerCase())}</small></span></div><a class="srch-title" href="${f.link || '#/help'}">${hl(f.q, q)}</a><p>${hl(plain(f.a), q)}</p></article>`).join('')}
+      </div>
+      ${!faq.length && !res.length ? `<div class="empty"><b>No results for “${esc(q)}”</b>Try other words, or ask Ninja directly.<div style="margin-top:12px"><button class="btn btn-sm" data-ask="${esc(q)}">Ask Ninja</button></div></div>` : ''}`;
+    out.querySelectorAll('[data-ask]').forEach((b) => (b.onclick = () => { if (window.NNAsk) { NNAsk.open(); NNAsk.ask(b.dataset.ask); } }));
+  }
+  if (q0) run(q0); else input.focus();
+}
+
+/* ---------- Community: subject rooms with threads, likes and images ---------- */
+const DEPT_HUE = { Common: 210, CSE: 222, 'CSE (Cyber Security)': 160, 'CSE (AI & ML)': 275, 'AI&DS': 290, IT: 195, ECE: 30, EEE: 48, MECH: 0, CIVIL: 135, BME: 330, Agriculture: 95, CSBS: 250, MBA: 15, MCA: 240 };
+const roomEmoji = (n) => (/english|communication/i.test(n) ? '🗣️' : /math|calculus|statistic|discrete|probab|numerical/i.test(n) ? '➗' : /physics|chem|bio|anatomy/i.test(n) ? '🔬' : /electric|circuit|machine|signal|electro|digital/i.test(n) ? '⚡' : /security|crypt|hack/i.test(n) ? '🛡️' : /mechanic|thermo|manufactur|fluid|hydraul|material|survey|construction|water|strength/i.test(n) ? '⚙️' : /agron|soil/i.test(n) ? '🌱' : /intelligence|learning|data/i.test(n) ? '🧠' : '💻');
+const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : s < 604800 ? `${Math.floor(s / 86400)}d` : fmtDate(d); };
+const avatar = (name, size = 40) => { const n = String(name || '?'); let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360; return `<span class="ava" style="--h:${h};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px">${esc(n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span>`; };
+const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/(^|\s)#(\w+)/g, '$1<span class="hash">#$2</span>');
+const TAGS = { discussion: ['💬', 'Discussion'], doubt: ['❓', 'Doubt'], tip: ['💡', 'Tip'], resource: ['📎', 'Resource'] };
+let roomsCache = null;
+// Works before and after the community v2 database update (falls back to the older functions).
+async function getRooms() {
+  try { return await rpc('nn_rooms', { p_user: me.id }); }
+  catch { return (await rpc('nn_communities', { p_user: me.id })).map((c) => ({ ...c, posts: 0, last_at: null })); }
+}
+async function getFeed(sid) {
+  try { return await rpc('nn_room_feed', { p_user: me.id, p_subject: sid }); }
+  catch (e) {
+    if (!/function|schema cache|not find/i.test(e.message)) throw e;
+    return (await rpc('nn_community_feed', { p_user: me.id, p_subject: sid })).map((m) => ({ ...m, parent_id: null, tag: 'discussion', image_url: null, user_id: null, user_dept: '', user_year: null, likes: 0, liked: false, replies: 0, legacy: true }));
+  }
+}
+async function roomPost(args) {
+  try { return await rpc('nn_room_post', args); }
+  catch (e) {
+    if (!/function|schema cache|not find/i.test(e.message)) throw e;
+    if (args.p_parent || args.p_image) throw new Error('Replies and images will work after the database update');
+    return rpc('nn_post_community', { p_user: args.p_user, p_subject: args.p_subject, p_body: args.p_body });
+  }
+}
+
+async function renderCommunities() {
+  const rooms = await getRooms(); roomsCache = rooms;
+  const depts = ['For you', 'All', ...Object.keys(DEPT_HUE).filter((d) => rooms.some((r) => r.department === d))];
+  const state = { dept: store.get('nn_comm_dept') || 'For you', q: '' };
+  const joined = rooms.filter((r) => r.joined);
+  app.innerHTML = `
+    <div class="head"><div><h1>Communities</h1><p class="muted">A room for every subject, in ${depts.length - 2} departments. Ask doubts, share tips and images, reply in threads.</p></div>
+      <input class="comm-search" id="cq" placeholder="Search subjects or codes…" aria-label="Search communities"></div>
+    ${joined.length ? `<div class="stories" aria-label="Your rooms">${joined.map((r) => `<a class="story" href="#/community/${r.id}" style="--h:${DEPT_HUE[r.department] ?? 220}"><span class="story-ring"><span class="story-in">${roomEmoji(r.name)}</span></span><small>${esc(r.code)}</small></a>`).join('')}</div>` : ''}
+    <div class="chips" id="dchips">${depts.map((d) => `<button class="chip ${d === state.dept ? 'on' : ''}" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>
+    <div id="roomGrid"></div>`;
+  const draw = () => {
+    const mine = me.department;
+    let list = rooms.filter((r) => state.dept === 'All' || (state.dept === 'For you' ? r.joined || r.department === mine || r.department === 'Common' || (mine || '').startsWith(r.department) : r.department === state.dept));
+    if (state.q) list = rooms.filter((r) => `${r.name} ${r.code} ${r.department}`.toLowerCase().includes(state.q));
+    const sems = [...new Set(list.map((r) => r.semester))].sort((a, b) => a - b);
+    $('#roomGrid').innerHTML = list.length ? sems.map((sem) => `<section class="sem"><h2>Semester ${sem}</h2><div class="room-grid">${list.filter((r) => r.semester === sem).map((r) => `
+      <article class="room-card card" style="--h:${DEPT_HUE[r.department] ?? 220}">
+        <div class="room-banner"><span class="room-emoji">${roomEmoji(r.name)}</span><span class="room-code">${esc(r.code)}</span></div>
+        <div class="room-body"><h3>${esc(r.name)}</h3><p class="muted small">${esc(r.department)} · Semester ${r.semester}</p>
+          <div class="room-stats"><span>👥 ${r.members}</span><span>🧵 ${r.posts}</span>${r.last_at ? `<span>● active ${ago(r.last_at)}</span>` : '<span class="muted">quiet</span>'}</div>
+          ${r.joined || me.role === 'moderator' ? `<a class="btn btn-sm btn-block" href="#/community/${r.id}">Open room</a>` : `<button class="btn btn-sm btn-quiet btn-block" data-join="${r.id}">＋ Join</button>`}</div>
+      </article>`).join('')}</div></section>`).join('') : empty('No rooms found', 'Try another department or search word.');
+    $('#roomGrid').querySelectorAll('[data-join]').forEach((b) => (b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Joining…';
+      try { await rpc('nn_join_community', { p_user: me.id, p_subject: Number(b.dataset.join) }); location.hash = `#/community/${b.dataset.join}`; } catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+  };
+  $('#dchips').onclick = (e) => { const c = e.target.closest('[data-d]'); if (!c) return; state.dept = c.dataset.d; store.set('nn_comm_dept', state.dept); $('#dchips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); draw(); };
+  $('#cq').oninput = (e) => { state.q = e.target.value.trim().toLowerCase(); draw(); };
+  draw();
+}
+
+async function renderCommunityRoom(sid) {
+  const rooms = roomsCache || await getRooms(); roomsCache = rooms;
+  const room = rooms.find((r) => String(r.id) === sid);
+  if (!room) { app.innerHTML = empty('Room not found', 'This community does not exist.', '<a class="btn" href="#/community">All communities</a>'); return; }
+  const mod = me.role === 'moderator';
+  const canRead = room.joined || mod;
+  const hue = DEPT_HUE[room.department] ?? 220;
+  const side = rooms.filter((r) => r.joined || r.id === room.id);
+  app.innerHTML = `
+    <div class="discord" style="--h:${hue}">
+      <aside class="dc-side card">
+        <a class="dc-back" href="#/community">← All communities</a>
+        <h4>Your rooms</h4>
+        <nav class="dc-chan">${side.map((r) => `<a href="#/community/${r.id}" class="${r.id === room.id ? 'on' : ''}"><span>#</span>${esc(r.code.toLowerCase())}<small>${esc(r.name)}</small></a>`).join('') || '<p class="muted small">Join rooms to see them here.</p>'}</nav>
+      </aside>
+      <main class="dc-main">
+        <header class="dc-head card"><div class="dc-banner"><span>${roomEmoji(room.name)}</span></div>
+          <div class="dc-title"><h1># ${esc(room.name)}</h1><p class="muted small">${esc(room.code)} · ${esc(room.department)} · Semester ${room.semester} · 👥 ${room.members} member${room.members === 1 ? '' : 's'}</p></div>
+          ${room.joined ? '<button class="btn btn-quiet btn-sm" id="leave">Leave</button>' : `<button class="btn btn-sm" id="join">＋ Join room</button>`}</header>
+        ${canRead ? `
+        <form class="composer card" id="comp">
+          ${avatar(me.name, 42)}
+          <div class="comp-body">
+            <b class="small">${esc(me.name)}</b>
+            <textarea name="body" rows="2" maxlength="1000" placeholder="Start a thread: ask a doubt, share a tip…" aria-label="Write a post"></textarea>
+            <div id="compImg"></div>
+            <div class="comp-bar">
+              <div class="tag-pick" role="radiogroup" aria-label="Post type">${Object.entries(TAGS).map(([k, [i, l]], n) => `<label><input type="radio" name="tag" value="${k}" ${n === 0 ? 'checked' : ''}><span>${i} ${l}</span></label>`).join('')}</div>
+              <label class="comp-icon" title="Add image">📷<input type="file" id="compFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+              <span class="comp-count" id="compCount">0/1000</span>
+              <button class="btn btn-sm" id="compBtn">Post</button>
+            </div>
+            <p class="err" id="compErr"></p>
+          </div>
+        </form>
+        <div class="feed-tabs" id="ftabs">${[['latest', 'Latest'], ['top', 'Top'], ['doubt', '❓ Doubts'], ['tip', '💡 Tips']].map(([k, l], i) => `<button class="${i === 0 ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+        <div id="feed" class="feed"><div class="skel"><i></i><i></i></div></div>`
+        : `<div class="locked card"><div class="locked-blur">${[1, 2, 3].map(() => '<div class="post card"><div class="lk-line"></div><div class="lk-line s"></div></div>').join('')}</div>
+            <div class="locked-cta"><span>🔒</span><h3>Join to see the threads</h3><p class="muted">Members can read, post, reply and like in this room.</p><button class="btn" id="join2">＋ Join ${esc(room.code)}</button></div></div>`}
+      </main>
+      <aside class="dc-info">
+        <section class="card"><h4>About</h4><p class="small">The place for <b>${esc(room.name)}</b> doubts, tips and exam talk. Be kind, stay on topic, no copied answers.</p>
+          <div class="kv small"><dt>Code</dt><dd>${esc(room.code)}</dd><dt>Department</dt><dd>${esc(room.department)}</dd><dt>Threads</dt><dd>${room.posts}</dd></div></section>
+        <section class="card"><h4>Top notes for this subject</h4><div id="roomRes" class="small muted">Loading…</div></section>
+      </aside>
+    </div>`;
+  const joinFn = async () => { try { await rpc('nn_join_community', { p_user: me.id, p_subject: room.id }); roomsCache = null; toast(`Joined ${room.code} 🎉`); renderCommunityRoom(sid); } catch (e) { toast(e.message, true); } };
+  if ($('#join')) $('#join').onclick = joinFn;
+  if ($('#join2')) $('#join2').onclick = joinFn;
+  if ($('#leave')) $('#leave').onclick = async () => { try { await rpc('nn_leave_community', { p_user: me.id, p_subject: room.id }); roomsCache = null; toast(`Left ${room.code}`); location.hash = '#/community'; } catch (e) { toast(e.message, true); } };
+  rpc('nn_search_resources', { p_subject: room.id, p_sort: 'top' }).then((rs) => {
+    const el = $('#roomRes'); if (!el) return;
+    el.innerHTML = rs.length ? rs.slice(0, 4).map((r) => `<a class="mini-res" href="#/resource/${r.id}"><span>${r.type === 'previous_paper' ? '📝' : r.type === 'tips' ? '💡' : '📘'}</span><span><b>${esc(r.title)}</b><small>${r.avg_stars ? '★ ' + r.avg_stars : 'Verified'}</small></span></a>`).join('') : 'No verified notes yet. <a href="#/upload">Upload the first one</a>.';
+  }).catch(() => { const el = $('#roomRes'); if (el) el.textContent = ''; });
+  if (!canRead) return;
+
+  let filter = 'latest'; let posts = []; const openThreads = new Set(); let img = null;
+  const postHTML = (p, replies) => `
+    <article class="post card ${p.pinned ? 'pinned' : ''}" data-id="${p.id}">
+      ${p.pinned ? '<div class="pin-tag">📌 Pinned by a moderator</div>' : ''}
+      <div class="post-row">${avatar(p.user_name)}
+        <div class="post-main">
+          <div class="post-who"><b>${esc(p.user_name)}</b>${roleBadge(p.user_role)}<span class="muted small">${esc(p.user_dept || '')}${p.user_year ? ' · Y' + p.user_year : ''} · ${ago(p.created_at)}</span><span class="tag tag-${p.tag}">${TAGS[p.tag][0]} ${TAGS[p.tag][1]}</span></div>
+          ${p.body ? `<div class="post-body">${linkify(p.body)}</div>` : ''}
+          ${p.image_url ? `<a href="${esc(p.image_url)}" target="_blank" rel="noopener"><img class="post-img" src="${esc(p.image_url)}" alt="Image shared by ${esc(p.user_name)}" loading="lazy"></a>` : ''}
+          <div class="post-acts">
+            <button class="act like ${p.liked ? 'on' : ''}" data-like="${p.id}" aria-pressed="${p.liked}"><span class="heart">${p.liked ? '❤️' : '🤍'}</span><span>${p.likes}</span></button>
+            <button class="act" data-thread="${p.id}">💬 <span>${p.replies}</span></button>
+            <button class="act" data-copy="${p.id}" title="Copy link">🔗</button>
+            ${mod ? `<button class="act" data-pin="${p.id}" data-p="${!p.pinned}">📌 ${p.pinned ? 'Unpin' : 'Pin'}</button><button class="act danger" data-del="${p.id}">🗑</button>` : ''}
+          </div>
+          ${openThreads.has(p.id) ? `<div class="thread">${replies.map((r) => `<div class="reply">${avatar(r.user_name, 30)}<div><div class="post-who"><b>${esc(r.user_name)}</b>${roleBadge(r.user_role)}<span class="muted small">${ago(r.created_at)}</span></div><div class="post-body">${linkify(r.body)}</div>
+              <div class="post-acts sm"><button class="act like ${r.liked ? 'on' : ''}" data-like="${r.id}"><span class="heart">${r.liked ? '❤️' : '🤍'}</span><span>${r.likes}</span></button>${mod ? `<button class="act danger" data-del="${r.id}">🗑</button>` : ''}</div></div></div>`).join('')}
+            <form class="reply-form" data-reply="${p.id}">${avatar(me.name, 30)}<input name="body" maxlength="1000" placeholder="Reply to ${esc(p.user_name.split(' ')[0])}…" aria-label="Reply"><button class="btn btn-sm">Reply</button></form></div>` : ''}
+        </div></div>
+    </article>`;
+  const drawFeed = () => {
+    const feed = $('#feed'); if (!feed) return;
+    let tops = posts.filter((p) => !p.parent_id);
+    if (filter === 'doubt' || filter === 'tip') tops = tops.filter((p) => p.tag === filter);
+    tops.sort((a, b) => (b.pinned - a.pinned) || (filter === 'top' ? (b.likes + b.replies * 2) - (a.likes + a.replies * 2) : 0) || new Date(b.created_at) - new Date(a.created_at));
+    const replies = (id) => posts.filter((r) => r.parent_id === id).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('.reply-form');
+    const keep = focus ? { id: focus.dataset.reply, v: focus.body.value } : null;
+    feed.innerHTML = tops.length ? tops.map((p) => postHTML(p, replies(p.id))).join('') : `<div class="empty"><b>${filter === 'latest' || filter === 'top' ? 'No threads yet' : 'Nothing here yet'}</b>Be the first to start a thread in ${esc(room.code)}.</div>`;
+    if (keep) { const f = feed.querySelector(`[data-reply="${keep.id}"]`); if (f) { f.body.value = keep.v; f.body.focus(); } }
+  };
+  const load = async () => { try { posts = await getFeed(room.id); drawFeed(); } catch (e) { const f = $('#feed'); if (f) f.innerHTML = errorBox(e); } };
+  await load();
+  pollTimer = setInterval(() => { if (!document.hidden) load(); }, 7000);
+  $('#ftabs').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; $('#ftabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawFeed(); };
+  $('#feed').onclick = async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.like) {
+      const p = posts.find((x) => x.id === t.dataset.like); if (!p) return;
+      p.liked = !p.liked; p.likes += p.liked ? 1 : -1; drawFeed();
+      if (p.liked) { const b = $(`[data-like="${p.id}"]`); if (b) burst(b, '❤️'); }
+      try { await rpc('nn_toggle_like', { p_user: me.id, p_message: p.id }); } catch (err) { toast(err.message, true); load(); }
+    } else if (t.dataset.thread) { const id = t.dataset.thread; openThreads.has(id) ? openThreads.delete(id) : openThreads.add(id); drawFeed(); const f = $(`[data-reply="${id}"] input`); if (f) f.focus(); }
+    else if (t.dataset.copy) { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#/community/${sid}`); toast('Room link copied'); } catch { toast('Could not copy', true); } }
+    else if (t.dataset.pin) { await rpc('nn_pin_message', { p_user: me.id, p_message: t.dataset.pin, p_pinned: t.dataset.p === 'true' }); load(); }
+    else if (t.dataset.del) { if (!confirm('Delete this post for everyone?')) return; await rpc('nn_delete_message', { p_user: me.id, p_message: t.dataset.del }); toast('Post deleted'); load(); }
+  };
+  $('#feed').onsubmit = async (e) => {
+    const f = e.target.closest('[data-reply]'); if (!f) return; e.preventDefault();
+    const v = f.body.value.trim(); if (!v) return;
+    f.querySelector('button').disabled = true;
+    try { await roomPost({ p_user: me.id, p_subject: room.id, p_body: v, p_tag: 'discussion', p_image: null, p_parent: f.dataset.reply }); f.body.value = ''; await load(); }
+    catch (err) { toast(err.message, true); f.querySelector('button').disabled = false; }
+  };
+  const comp = $('#comp'); const ta = comp.body;
+  ta.oninput = () => { $('#compCount').textContent = `${ta.value.length}/1000`; ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; };
+  $('#compFile').onchange = (e) => {
+    img = e.target.files[0] || null; $('#compErr').textContent = '';
+    if (img && img.size > 5 * 1024 * 1024) { $('#compErr').textContent = 'Image is larger than 5 MB'; img = null; }
+    $('#compImg').innerHTML = img ? `<div class="comp-prev"><img src="${URL.createObjectURL(img)}" alt="Selected image"><button type="button" id="compRm" aria-label="Remove image">✕</button></div>` : '';
+    if ($('#compRm')) $('#compRm').onclick = () => { img = null; $('#compFile').value = ''; $('#compImg').innerHTML = ''; };
+  };
+  comp.onsubmit = async (e) => {
+    e.preventDefault(); const btn = $('#compBtn'); $('#compErr').textContent = '';
+    if (!ta.value.trim() && !img) { $('#compErr').textContent = 'Write something or add an image'; return; }
+    btn.disabled = true; btn.textContent = 'Posting…';
+    try {
+      let url = null;
+      if (img) {
+        const path = `${me.id}/${Date.now()}-${img.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+        const r = await fetch(`${SB_URL}/storage/v1/object/nn-chat/${path}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': img.type }, body: img });
+        if (!r.ok) throw new Error('Image upload failed. Use PNG, JPG or WebP under 5 MB');
+        url = `${SB_URL}/storage/v1/object/public/nn-chat/${path}`;
+      }
+      await roomPost({ p_user: me.id, p_subject: room.id, p_body: ta.value, p_tag: comp.tag.value, p_image: url, p_parent: null });
+      ta.value = ''; ta.oninput(); img = null; $('#compFile').value = ''; $('#compImg').innerHTML = '';
+      filter = 'latest'; $('#ftabs').querySelectorAll('button').forEach((x, i) => x.classList.toggle('on', i === 0));
+      await load(); toast('Posted 🎉');
+    } catch (err) { $('#compErr').textContent = err.message; }
+    finally { btn.disabled = false; btn.textContent = 'Post'; }
   };
 }
 
@@ -999,6 +1244,7 @@ async function renderChat(uid) {
 }
 
 window.NN = { me: () => me, rpc, TYPES, DAYS, isoDay };
+window.NN_KEY = SB_KEY; // public anon key, used by Ask Ninja to call its edge function
 (async () => {
   if (!me) return;
   try { const [p] = await rpc('nn_get_profile', { p_id: me.id }); if (p && (p.role !== me.role || p.name !== me.name)) { me = { ...me, role: p.role, name: p.name }; store.set('nn_user', me); setNav(''); } } catch { /* offline */ }

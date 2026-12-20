@@ -25,6 +25,8 @@
   }
 
   const pad = (n) => String(n).padStart(2, '0');
+  // Usual Rathinam bell timings, used only when the timetable shows period numbers without times.
+  const DEFAULT_PERIODS = [[540, 590], [590, 640], [660, 710], [710, 760], [810, 860], [860, 910], [910, 960], [960, 1010]];
   function to24(h, m, ap) {
     h = Number(h); m = Number(m);
     ap = (ap || '').toLowerCase().replace(/\./g, '');
@@ -147,17 +149,28 @@
       const text = c.text.replace(/\s+/g, ' ').trim();
       if (!text || SKIP.test(text) || /^\d+$/.test(text)) continue;
       const last = out[out.length - 1];
-      if (last && last.day === c.day && last.text === text && c.start - last.end <= 10) { last.end = c.end; continue; }
-      out.push({ day: c.day, start: c.start, end: c.end, text });
+      if (last && last.day === c.day && last.text === text && c.start - last.end <= 10) { last.end = c.end; last.pEnd = c.p; continue; }
+      out.push({ day: c.day, start: c.start, end: c.end, text, p: c.p, pEnd: c.p });
     }
     return out.map((c) => {
       const { title, venue } = cleanTitle(c.text, legend);
-      return { day: c.day, start: hhmm(c.start), end: hhmm(c.end), title, kind: /\blab|practical|workshop/i.test(c.text) ? 'lab' : 'class', venue: venue || defaultVenue || '' };
+      return { p: c.p, pEnd: c.pEnd, day: c.day, start: hhmm(c.start), end: hhmm(c.end), title, kind: /\blab|practical|workshop/i.test(c.text) ? 'lab' : 'class', venue: venue || defaultVenue || '' };
     }).filter((s) => s.title.length >= 2);
   }
 
   /* Grid with periods across the top and days down the side (the usual college layout). */
+  function splitDayLabels(rows, from, firstCx) {
+    for (let i = from; i < rows.length; i++) {
+      const c = rows[i].chunks[0]; if (!c) continue;
+      const m = c.s.match(/^(\S+)\s+(.+)$/);
+      if (m && dayOf(m[1]) && c.x + c.w >= firstCx) {
+        const k = (m[1].length + 0.5) / c.s.length;
+        rows[i].chunks.splice(0, 1, { ...c, s: m[1], w: c.w * k * 0.9 }, { ...c, s: m[2], x: c.x + c.w * k, w: c.w * (1 - k) });
+      }
+    }
+  }
   function parseGrid(rows, h, headerIdx, cols, legend, defaultVenue) {
+    splitDayLabels(rows, headerIdx + 1, cols[0].cx);
     const dayRows = [];
     for (let i = headerIdx + 1; i < rows.length; i++) {
       const first = rows[i].chunks[0];
@@ -203,7 +216,7 @@
         if (texts[j - 1] === '' && texts[j + 1] === '' && !SKIP.test(texts[j - 1]) && cols[j - 1] && cols[j + 1]
           && cols[j].start - cols[j - 1].end <= 10 && cols[j + 1].start - cols[j].end <= 10) { texts[j - 1] = t; texts[j + 1] = t; }
       });
-      texts.forEach((t, j) => { if (t) cells.push({ day: dr.day, start: cols[j].start, end: cols[j].end, text: t }); });
+      texts.forEach((t, j) => { if (t) cells.push({ day: dr.day, start: cols[j].start, end: cols[j].end, text: t, p: j }); });
     });
     return finish(cells, legend, defaultVenue);
   }
@@ -271,6 +284,15 @@
       const slots = parseGrid(rows, h, best.i, best.cols, legend, defaultVenue);
       if (slots && slots.length) return { slots, mode: 'grid', legend, defaultVenue };
     }
+    // Header with period numbers only: use the usual college timings, the student can edit them.
+    const PERIOD = /^(?:period\s*|p\s*|hour\s*)?(?:[1-9]|10|i|ii|iii|iv|v|vi|vii|viii|ix|x|\|{1,3})$/i;
+    const pIdx = rows.findIndex((r) => r.chunks.filter((c) => PERIOD.test(c.s.replace(/[.)]$/, ''))).length >= 4);
+    if (pIdx >= 0) {
+      const heads = rows[pIdx].chunks.filter((c) => PERIOD.test(c.s.replace(/[.)]$/, '')));
+      const cols = heads.map((c, k) => { const t = DEFAULT_PERIODS[k] || DEFAULT_PERIODS[DEFAULT_PERIODS.length - 1]; return { cx: c.x + c.w / 2, x: c.x, w: c.w, start: t[0], end: t[1] }; });
+      const slots = parseGrid(rows, h, pIdx, cols, legend, defaultVenue);
+      if (slots && slots.length) return { slots, mode: 'periods', needsTimes: true, periods: cols.length, legend, defaultVenue };
+    }
     const dayHeader = rows.findIndex((r) => r.chunks.filter((c) => dayOf(c.s)).length >= 3);
     if (dayHeader >= 0) {
       const slots = parseTransposed(rows, h, dayHeader, legend, defaultVenue);
@@ -321,7 +343,20 @@
   async function pdfItems(file, onStep) {
     const lib = await pdfjs();
     const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-    const page = await doc.getPage(1);
+    if (doc.numPages > 1) {
+      let best = null;
+      for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
+        const r = await pageItems(doc, n, onStep);
+        const score = parse(r.items).slots.length;
+        if (!best || score > best.score) best = { ...r, score };
+        if (score >= 10) break;
+      }
+      return best;
+    }
+    return pageItems(doc, 1, onStep);
+  }
+  async function pageItems(doc, n, onStep) {
+    const page = await doc.getPage(n);
     const vp = page.getViewport({ scale: 1 });
     const tc = await page.getTextContent();
     const items = tc.items.filter((it) => it.str && it.str.trim()).map((it) => {
@@ -345,7 +380,9 @@
     if (file.size > 15 * 1024 * 1024) throw new Error('This file is larger than 15 MB. Choose a smaller file.');
     const { items, how } = await readFile(file, onStep);
     onStep && onStep('Finding days, periods and subjects…', 1);
-    return { ...parse(items), how };
+    const res = parse(items);
+    const lines = toRows(items).rows.slice(0, 18).map((r) => r.chunks.map((c) => c.s).join('   '));
+    return { ...res, how, preview: lines, defaults: DEFAULT_PERIODS.map(([a, b]) => [hhmm(a), hhmm(b)]) };
   }
 
   const api = { parse, importFile, parseRange, dayOf };
