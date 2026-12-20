@@ -23,6 +23,8 @@
 - Weekly **classes and labs** with subject, time and venue; **clashes** and end-before-start times are rejected.
 - **Assignments** with due date and time, done/overdue status, no duplicates.
 - **Reminders** 15 minutes before a class or lab and 24 h / 1 h before a deadline — **each sent only once**.
+- **Import a timetable from a PDF or photo**: NoteNinja reads the period times, days and subjects (codes are matched to the subject legend, multi-period labs are joined), shows an editable preview with clash warnings, then builds your week. Text PDFs use pdf.js; scans and photos use Tesseract OCR. Everything runs in the browser, the file is never uploaded.
+- **Visual week view** with a live "now" line and the current class highlighted.
 
 ### Also included
 - **Google and GitHub sign-in** with a profile (department, year, senior/junior, GitHub, LinkedIn).
@@ -67,7 +69,7 @@ The browser never writes to tables directly, so the rules hold even if someone s
    - *Judge – Senior* uploads a PDF (try `virus.exe` — rejected)
    - *Judge – Moderator* approves it on the Moderate page
    - *Judge – Junior* finds it with filters, previews, rates and downloads it
-3. Open **Timetable** and add an overlapping class to see the clash check.
+3. Open **Timetable** → **Try our sample timetable** (or drop your own PDF/photo) → check the preview → **Add to my timetable**. Then add an overlapping class to see the clash check.
 
 ## Run locally
 No build step is needed:
@@ -84,4 +86,4 @@ Then open http://localhost:3000.
 | **Harini C N** | Design and testing |
 
 ## Tech
-HTML · CSS · JavaScript · Supabase (Postgres, Auth, Storage) · Vercel · Built with the help of Google Antigravity and Claude.
+HTML · CSS · JavaScript · Supabase (Postgres, Auth, Storage) · pdf.js · Tesseract.js · Vercel · Built with the help of Google Antigravity and Claude.

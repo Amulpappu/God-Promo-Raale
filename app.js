@@ -125,8 +125,10 @@ async function router() {
     const m = path.match(re);
     if (m) {
       setNav(nav);
-      app.innerHTML = '<p class="muted">Loading…</p>';
+      app.innerHTML = '<div class="skel"><i></i><i></i><div class="skel-grid"><i></i><i></i><i></i></div></div>';
+      app.classList.remove('page-in');
       try { await fn(...m.slice(1)); } catch (e) { app.innerHTML = errorBox(e); }
+      void app.offsetWidth; app.classList.add('page-in');
       window.scrollTo(0, 0);
       return;
     }
@@ -237,21 +239,118 @@ $('#drawerList').onclick = (e) => { if (e.target.closest('a')) toggleDrawer(fals
 setInterval(() => me && refreshBell(), 20000);
 
 function renderLanding() {
+  const inner = [['📘', 'Notes', 'Unit 3 · Algorithms'], ['📝', 'Previous paper', 'Apr/May 2025'], ['💡', 'Exam tips', 'Cryptography']];
+  const outer = [['⏰', '9:00 Class', 'Room 204'], ['🔔', 'Reminder', 'Due in 1 h'], ['🧪', 'Python Lab', '1:30 – 4:00'], ['🥷', 'Ask Ninja', 'Study plan ready']];
+  const chip = ([i, t, s], ring, k) => `<div class="orb-item" data-ring="${ring}" data-k="${k}"><span class="orb-ico">${i}</span><span><b>${t}</b><small>${s}</small></span></div>`;
   app.innerHTML = `
-    <section class="landing">
-      <img src="assets/logo-wordmark.png" alt="NoteNinja" width="420" height="126" class="land-logo">
-      <h1>Notes from seniors.<br><span>Reminders that keep you on time.</span></h1>
-      <p class="muted">NoteNinja is one campus dashboard for Rathinam students: find verified notes, previous question papers and tips from seniors, and never miss a class, lab or assignment deadline.</p>
-      <div class="actions" style="justify-content:center"><a class="btn" href="#/signin">Get started — sign in</a><a class="btn btn-quiet" href="#/notes">Browse resources</a></div>
+    <section class="land2">
+      <div class="land-copy">
+        <span class="land-kicker"><img src="assets/icon-192.png" alt="" width="22" height="22"> Built for Rathinam Technical Campus</span>
+        <h1 class="land-title"><span class="lt-line">Notes from seniors.</span><span class="lt-line lt-grad">Reminders that keep you on time.</span></h1>
+        <p class="land-lead">One campus dashboard for Rathinam students. Find verified notes, previous papers and tips from seniors, and let your timetable remind you before every class, lab and deadline.</p>
+        <div class="actions"><a class="btn btn-glow" href="#/signin">Get started</a><a class="btn btn-quiet" href="#/notes">Browse resources</a></div>
+        <dl class="land-proof"><div><dt data-count="10">0</dt><dd>verified resources</dd></div><div><dt>2 in 1</dt><dd>challenges solved</dd></div><div><dt data-count="27">0</dt><dd>/27 tests passed</dd></div></dl>
+      </div>
+      <div class="orbit" id="orbit" aria-hidden="true">
+        <div class="orb-stars"></div>
+        <svg class="orb-rings" viewBox="-300 -300 600 600"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#60a5fa" stop-opacity=".05"/><stop offset=".5" stop-color="#93c5fd" stop-opacity=".7"/><stop offset="1" stop-color="#60a5fa" stop-opacity=".05"/></linearGradient></defs>
+          <ellipse id="ring0" rx="175" ry="78" fill="none" stroke="url(#rg)" stroke-width="1.4"/>
+          <ellipse id="ring1" rx="268" ry="122" fill="none" stroke="url(#rg)" stroke-width="1.2" stroke-dasharray="3 7"/>
+          <ellipse id="ring2" rx="128" ry="128" fill="none" stroke="rgba(147,197,253,.16)" stroke-width="1" stroke-dasharray="1 9"/></svg>
+        <div class="planet"><div class="planet-glow"></div><div class="planet-body"><div class="planet-surface"></div><img src="assets/icon-192.png" alt=""></div></div>
+        <div class="orb-moon" data-ring="2" data-k="0"><span class="moon-body"></span><span class="moon-sat"></span></div>
+        ${inner.map((c, k) => chip(c, 0, k)).join('')}${outer.map((c, k) => chip(c, 1, k)).join('')}
+      </div>
     </section>
-    <div class="grid land-feats">
-      <div class="card"><h3>📚 Verified resources</h3><p class="muted">Seniors upload notes, papers and tips. A moderator checks each one before juniors see it.</p></div>
-      <div class="card"><h3>🔍 Find in seconds</h3><p class="muted">Search and filter by department, semester, subject and type. Sort by top rated.</p></div>
-      <div class="card"><h3>⏰ Smart timetable</h3><p class="muted">Classes, labs and deadlines in one place, with clash checks and reminders sent once.</p></div>
-      <div class="card"><h3>💬 Communities & chat</h3><p class="muted">Subject rooms by semester, LinkedIn-style connections and personal chats.</p></div>
-      <div class="card"><h3>⭐ Ratings & history</h3><p class="muted">Stars, likes and reviews show which resources really help.</p></div>
-      <div class="card"><h3>🥷 Ask Ninja</h3><p class="muted">Your assistant makes a study plan from your timetable and finds the right notes.</p></div>
-    </div>`;
+    <section class="how">
+      <h2 class="sec-title">From a senior's notebook to your exam desk</h2>
+      <ol class="steps">
+        <li class="step reveal"><span class="step-n">1</span><b>A senior uploads</b><p>Notes, a previous paper or tips, with subject, semester and type. Wrong files are blocked.</p></li>
+        <li class="step reveal"><span class="step-n">2</span><b>A moderator verifies</b><p>Every upload stays pending until a moderator approves it. Juniors only see checked material.</p></li>
+        <li class="step reveal"><span class="step-n">3</span><b>You find it in seconds</b><p>Filter by department, semester, subject and type, sort by rating, then preview or download.</p></li>
+      </ol>
+    </section>
+    <section>
+      <h2 class="sec-title">Everything a student needs, in one place</h2>
+      <div class="grid land-feats">
+        <div class="card feat reveal"><span class="feat-ico">📚</span><h3>Verified resources</h3><p class="muted">Seniors share, moderators check, juniors trust what they download.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">📄</span><h3>Timetable from a PDF</h3><p class="muted">Upload your class timetable PDF or a photo of it. NoteNinja reads it and builds your week.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">⏰</span><h3>Reminders sent once</h3><p class="muted">15 minutes before class, 24 h and 1 h before deadlines. No duplicates, clash checks built in.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">💬</span><h3>Communities & chat</h3><p class="muted">A room for every subject, connections with seniors, and personal chat with files.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">⭐</span><h3>Ratings that mean something</h3><p class="muted">Stars, likes and reviews push the most helpful notes to the top.</p></div>
+        <div class="card feat reveal"><span class="feat-ico">🥷</span><h3>Ask Ninja</h3><p class="muted">Your assistant builds a study plan from your real timetable and finds the right notes.</p></div>
+      </div>
+    </section>`;
+  startOrbit($('#orbit'));
+  countUp(app);
+  reveal(app);
+}
+
+/* Orbit scene: cards circle the NoteNinja planet like moons, passing in front of and behind it. */
+let orbitRAF = 0;
+function startOrbit(el) {
+  cancelAnimationFrame(orbitRAF);
+  if (!el) return;
+  const stars = el.querySelector('.orb-stars');
+  for (let i = 0; i < 46; i++) { const d = document.createElement('i'); d.style.left = `${Math.random() * 100}%`; d.style.top = `${Math.random() * 100}%`; d.style.animationDelay = `${Math.random() * 4}s`; d.style.opacity = (0.3 + Math.random() * 0.7).toFixed(2); stars.appendChild(d); }
+  const rings = [{ rx: 175, ry: 78, speed: 0.2, tilt: -10 }, { rx: 268, ry: 122, speed: -0.12, tilt: 8 }, { rx: 128, ry: 128, speed: 0.1, tilt: 0 }];
+  const svg = el.querySelector('.orb-rings');
+  rings.forEach((r, i) => svg.querySelector(`#ring${i}`).setAttribute('transform', `rotate(${r.tilt})`));
+  const items = [...el.querySelectorAll('[data-ring]')].map((n) => {
+    const ring = Number(n.dataset.ring), k = Number(n.dataset.k);
+    const count = el.querySelectorAll(`[data-ring="${ring}"]`).length;
+    return { n, ring, phase: (k / count) * Math.PI * 2 + ring * 0.7 };
+  });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let tx = 0, ty = 0, cx = 0, cy = 0, last = performance.now(), t = 0, hover = false;
+  el.onpointermove = (e) => { const b = el.getBoundingClientRect(); tx = ((e.clientX - b.left) / b.width - 0.5) * 2; ty = ((e.clientY - b.top) / b.height - 0.5) * 2; };
+  el.onpointerleave = () => { tx = 0; ty = 0; hover = false; };
+  el.onpointerenter = () => { hover = true; };
+  const frame = (now) => {
+    if (!document.body.contains(el)) return;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!reduce) t += dt * (hover ? 0.35 : 1);
+    cx += (tx - cx) * 0.06; cy += (ty - cy) * 0.06;
+    const scale = Math.min(1, el.clientWidth / 600);
+    el.style.setProperty('--px', cx.toFixed(3)); el.style.setProperty('--py', cy.toFixed(3));
+    for (const it of items) {
+      const r = rings[it.ring];
+      const a = it.phase + t * r.speed * Math.PI * 2 / 6;
+      let x = Math.cos(a) * r.rx, y = Math.sin(a) * r.ry;
+      const rad = r.tilt * Math.PI / 180;
+      const rx = x * Math.cos(rad) - y * Math.sin(rad), ry = x * Math.sin(rad) + y * Math.cos(rad);
+      const depth = Math.sin(a); // -1 far side, +1 near side
+      const s = 0.72 + (depth + 1) * 0.17;
+      it.n.style.transform = `translate(-50%,-50%) translate(${(rx + cx * 14 * depth) * scale}px,${(ry + cy * 10 * depth) * scale}px) scale(${(s * Math.max(0.78, scale)).toFixed(3)})`;
+      it.n.style.zIndex = depth > 0 ? 30 + Math.round(depth * 10) : 5 + Math.round((depth + 1) * 4);
+      it.n.style.opacity = (0.45 + (depth + 1) * 0.275).toFixed(2);
+      it.n.style.filter = depth < -0.2 ? `blur(${((-depth - 0.2) * 1.6).toFixed(2)}px)` : 'none';
+    }
+    orbitRAF = requestAnimationFrame(frame);
+  };
+  orbitRAF = requestAnimationFrame(frame);
+}
+
+/* Cards light up where the pointer is (one listener for every card on every page). */
+app.addEventListener('pointermove', (e) => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const b = c.getBoundingClientRect(); c.style.setProperty('--mx', `${e.clientX - b.left}px`); c.style.setProperty('--my', `${e.clientY - b.top}px`);
+});
+
+/* Small helpers for motion: numbers count up, sections rise in once. */
+function countUp(scope) {
+  scope.querySelectorAll('[data-count]').forEach((n) => {
+    const to = Number(n.dataset.count); const t0 = performance.now(); const dur = 1100;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { n.textContent = to; return; }
+    const step = (now) => { const p = Math.min(1, (now - t0) / dur); n.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+function reveal(scope) {
+  const els = scope.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.15 });
+  els.forEach((e, i) => { e.style.transitionDelay = `${(i % 3) * 90}ms`; io.observe(e); });
 }
 
 /* ---------- Dashboard: both challenges in one place ---------- */
@@ -367,10 +466,17 @@ async function renderUpload() {
         <label class="field">Type<select name="type"><option value="">Choose type</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         <label class="field">Subject<select name="subject"><option value="">Choose subject</option>${subs.map((s) => `<option value="${s.id}">Sem ${s.semester} · ${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select></label>
       </div>
-      <label class="field">File <small>PDF, DOCX, PPTX, PNG or JPG · max 10 MB</small><input name="file" type="file" accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg"></label>
+      <div class="field"><span>File <small>PDF, DOCX, PPTX, PNG or JPG · max 10 MB</small></span>
+        <label class="drop drop-up" id="upDrop"><input name="file" type="file" accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg" id="upFile"><span class="drop-ico">⬆️</span><span><b id="upName">Drop your file here or click to choose</b><small>Wrong types and files over 10 MB are blocked before upload</small></span></label></div>
       <div id="upMsg"></div>
       <div><button class="btn" id="upBtn">Upload</button></div>
     </form>`;
+  const upFile = $('#upFile'); const upDrop = $('#upDrop');
+  const showName = () => { const fl = upFile.files[0]; $('#upName').textContent = fl ? `${fl.name} · ${(fl.size / 1048576).toFixed(2)} MB` : 'Drop your file here or click to choose'; upDrop.classList.toggle('has', !!fl); };
+  upFile.onchange = showName;
+  ['dragenter', 'dragover'].forEach((ev) => upDrop.addEventListener(ev, (e) => { e.preventDefault(); upDrop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => upDrop.addEventListener(ev, (e) => { e.preventDefault(); upDrop.classList.remove('over'); }));
+  upDrop.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { upFile.files = e.dataTransfer.files; showName(); } });
   $('#up').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target); const file = f.get('file'); const msg = $('#upMsg'); const btn = $('#upBtn');
@@ -393,7 +499,7 @@ async function renderUpload() {
       });
       await uploadFile(created.file_path, file);
       msg.innerHTML = `<div class="alert alert-ok">✓ Uploaded. Status: <b>Pending review</b>. A moderator will verify it before juniors can see it. <a href="#/resource/${created.id}">View it</a></div>`;
-      e.target.reset(); toast('Upload received, pending review');
+      e.target.reset(); showName(); toast('Upload received, pending review');
     } catch (err) {
       if (created) { try { await rpc('nn_cancel_upload', { p_uploader: me.id, p_id: created.id }); } catch { /* ignore */ } }
       fail(err.message);
@@ -519,11 +625,11 @@ async function renderModerate() {
   app.innerHTML = `
     <div class="head"><div><h1>Moderator panel</h1><p class="muted">Approve uploads, handle every report, and talk with the other moderators.</p></div></div>
     <div class="stat-row">
-      <div class="card stat"><b>${st.pending}</b><span>Pending uploads</span></div>
-      <div class="card stat"><b>${st.open_reports}</b><span>Open reports</span></div>
-      <div class="card stat"><b>${st.approved}</b><span>Verified resources</span></div>
-      <div class="card stat"><b>${st.users}</b><span>Students</span></div>
-      <div class="card stat"><b>${st.reviews}</b><span>Reviews</span></div>
+      <div class="card stat"><span class="stat-ico">⏳</span><b data-count="${st.pending}">0</b><span>Pending uploads</span></div>
+      <div class="card stat"><span class="stat-ico">🚩</span><b data-count="${st.open_reports}">0</b><span>Open reports</span></div>
+      <div class="card stat"><span class="stat-ico">✅</span><b data-count="${st.approved}">0</b><span>Verified resources</span></div>
+      <div class="card stat"><span class="stat-ico">🎓</span><b data-count="${st.users}">0</b><span>Students</span></div>
+      <div class="card stat"><span class="stat-ico">⭐</span><b data-count="${st.reviews}">0</b><span>Reviews</span></div>
     </div>
     <section class="card chat" style="margin-bottom:22px;height:min(48vh,420px)"><div class="list-row"><h2>🛡️ Moderator chat</h2><span class="muted small">Only moderators can see this</span></div>
       <div class="chat-log" id="modLog"><p class="muted">Loading…</p></div>
@@ -535,6 +641,7 @@ async function renderModerate() {
     <h2 style="margin-top:28px">Reports</h2>
     ${reps.length ? `<div class="list">${reps.map((p) => `<div class="card list-row"><div><a href="#/resource/${p.resource_id}"><b>${esc(p.title)}</b></a><br><span class="small">${esc(p.reason)}</span><br><span class="muted small">by ${esc(p.reporter)} · ${fmtDate(p.created_at)}</span></div>
       ${p.status === 'open' ? `<button class="btn btn-quiet btn-sm" data-res="${p.id}">Mark resolved</button>` : '<span class="badge b-verified">Resolved</span>'}</div>`).join('')}</div>` : '<p class="muted">No reports.</p>'}`;
+  countUp(app);
   const loadMod = async () => {
     try {
       const msgs = await rpc('nn_mod_feed', { p_user: me.id }); const log = $('#modLog'); if (!log) return;
@@ -574,6 +681,27 @@ function bindNotify() {
   if (b) b.onclick = async () => { await Notification.requestPermission(); router(); };
 }
 
+function weekGrid(slots, today) {
+  const days = [1, 2, 3, 4, 5, 6].concat(slots.some((s) => s.day === 7) ? [7] : []);
+  const mins = slots.flatMap((s) => [toMin(s.start_time), toMin(s.end_time)]);
+  const lo = Math.min(8 * 60, ...mins.map((m) => Math.floor(m / 60) * 60)), hi = Math.max(17 * 60, ...mins.map((m) => Math.ceil(m / 60) * 60));
+  const span = hi - lo; const now = minutesNow();
+  const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);
+  const pct = (m) => ((m - lo) / span) * 100;
+  return `<div class="wk" style="--cols:${days.length}">
+    <div class="wk-axis">${hours.map((m) => `<span style="top:${pct(m)}%">${m / 60 > 12 ? m / 60 - 12 : m / 60}${m / 60 >= 12 ? 'pm' : 'am'}</span>`).join('')}</div>
+    ${days.map((d) => `<div class="wk-col ${d === today ? 'is-today' : ''}"><div class="wk-day">${DAYS[d].slice(0, 3)}${d === today ? '<i>Today</i>' : ''}</div>
+      <div class="wk-body">${hours.map((m) => `<span class="wk-line" style="top:${pct(m)}%"></span>`).join('')}
+      ${d === today && now > lo && now < hi ? `<span class="wk-now" style="top:${pct(now)}%"></span>` : ''}
+      ${slots.filter((s) => s.day === d).map((s, i) => {
+        const a = toMin(s.start_time), b = toMin(s.end_time); const live = d === today && now >= a && now < b;
+        return `<div class="wk-slot ${s.kind === 'lab' ? 'lab' : ''} ${live ? 'live' : ''} ${b - a >= 90 ? 'tall' : ''}" style="top:${pct(a)}%;height:${pct(b) - pct(a)}%;animation-delay:${i * 40}ms" tabindex="0" title="${esc(s.title)} · ${s.start_time}–${s.end_time}${s.venue ? ' · ' + esc(s.venue) : ''}">
+          <b>${esc(s.title.replace(/\s*\([A-Z0-9]+\)$/, ''))}</b><small>${s.start_time}–${s.end_time}${s.venue ? ' · ' + esc(s.venue) : ''}</small>
+          <button class="wk-del" data-ds="${s.id}" aria-label="Remove ${esc(s.title)}">✕</button></div>`;
+      }).join('')}</div></div>`).join('')}
+  </div>`;
+}
+
 async function renderTimetable() {
   if (!me) return needSignIn('My timetable');
   const [slots, tasks] = await Promise.all([rpc('nn_list_slots', { p_user: me.id }), rpc('nn_list_assignments', { p_user: me.id })]);
@@ -582,16 +710,23 @@ async function renderTimetable() {
   app.innerHTML = `
     <div class="head"><div><h1>Timetable &amp; reminders</h1><p class="muted">You get a reminder 15 minutes before each class or lab, and 24 hours and 1 hour before each deadline. Each reminder is sent only once.</p></div>${notifyButton()}</div>
     ${overdue ? `<div class="alert alert-err" style="margin-bottom:16px">⚠ You have ${overdue} overdue assignment${overdue > 1 ? 's' : ''}.</div>` : ''}
+    <section class="card import" id="imp">
+      <label class="drop" id="drop">
+        <input type="file" id="ttFile" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden>
+        <span class="drop-ico">📄</span>
+        <span><b>Import your timetable</b><small>Drop your class timetable PDF or a photo of it here, or click to choose. NoteNinja reads the days, periods and subjects and builds your week. The file stays on your device.</small></span>
+        <span class="btn btn-quiet btn-sm">Choose file</span>
+      </label>
+      <p class="small muted" style="margin:10px 0 0">No timetable handy? <a href="#" id="ttSample">Try our sample timetable</a></p>
+      <div id="impOut"></div>
+    </section>
+    <section class="card" style="margin:18px 0">
+      <div class="list-row"><h2>This week</h2><span class="muted small">${slots.length} class${slots.length === 1 ? '' : 'es'} and labs · <span class="lg lg-class"></span>Class <span class="lg lg-lab"></span>Lab</span></div>
+      ${slots.length ? weekGrid(slots, today) : '<div class="empty"><b>Your week is empty</b>Import your timetable above, or add classes one by one below.</div>'}
+    </section>
     <div class="detail">
       <section class="card">
-        <h2>Weekly timetable</h2>
-        ${[1, 2, 3, 4, 5, 6, 7].map((d) => {
-          const list = slots.filter((s) => s.day === d);
-          if (!list.length && d > 5) return '';
-          return `<div style="margin-bottom:14px"><h3 style="${d === today ? 'color:var(--green-ink)' : ''}">${DAYS[d]}${d === today ? ' · Today' : ''}</h3>
-            ${list.length ? list.map((s) => `<div class="list-row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${s.kind === 'lab' ? '🧪' : '📘'} <b>${esc(s.title)}</b> <span class="muted small">${esc(s.venue || '')}</span></span><span class="row-badges"><span class="muted small">${s.start_time}–${s.end_time}</span><button class="btn btn-quiet btn-sm" data-ds="${s.id}" aria-label="Remove">✕</button></span></div>`).join('') : '<p class="muted small">Free day</p>'}</div>`;
-        }).join('')}
-        <h3 style="margin-top:14px">Add class or lab</h3>
+        <h2>Add class or lab</h2>
         <form id="slotF" class="form" novalidate>
           <div class="form-row"><label class="field">Subject<input name="title" maxlength="80" placeholder="e.g. Data Structures"></label>
           <label class="field">Type<select name="kind"><option value="class">Class</option><option value="lab">Lab</option></select></label></div>
@@ -604,7 +739,7 @@ async function renderTimetable() {
       </section>
       <section class="card">
         <h2>Assignments</h2>
-        ${tasks.length ? `<div class="list">${tasks.map((t) => `<div class="list-row" style="padding:6px 0;border-bottom:1px solid var(--line)">
+        ${tasks.length ? `<div class="list">${tasks.map((t) => `<div class="list-row task-row">
           <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-done="${t.id}" ${t.done ? 'checked' : ''} style="width:auto;margin-top:5px"><span><b style="${t.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(t.title)}</b><br><span class="muted small">${esc(t.subject || '')}</span></span></label>
           <span class="row-badges">${dueBadge(t)}<button class="btn btn-quiet btn-sm" data-da="${t.id}" aria-label="Remove">✕</button></span></div>`).join('')}</div>` : '<p class="muted">No assignments yet.</p>'}
         <h3 style="margin-top:14px">Add assignment</h3>
@@ -618,6 +753,7 @@ async function renderTimetable() {
       </section>
     </div>`;
   bindNotify();
+  bindImport(slots);
   $('#slotF').onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target);
     if (!f.get('start') || !f.get('end')) { $('#slotErr').textContent = 'Enter a valid start and end time'; return; }
@@ -632,9 +768,83 @@ async function renderTimetable() {
     try { await rpc('nn_add_assignment', { p_user: me.id, p_title: f.get('title'), p_subject: f.get('subject'), p_due: due.toISOString() }); toast('Assignment added'); renderTimetable(); }
     catch (err) { $('#asErr').textContent = err.message; }
   };
-  app.querySelectorAll('[data-ds]').forEach((b) => (b.onclick = async () => { try { await rpc('nn_delete_slot', { p_user: me.id, p_id: b.dataset.ds }); renderTimetable(); } catch (e) { toast(e.message, true); } }));
+  app.querySelectorAll('[data-ds]').forEach((b) => (b.onclick = async (ev) => { ev.stopPropagation(); try { await rpc('nn_delete_slot', { p_user: me.id, p_id: b.dataset.ds }); toast('Removed from timetable'); renderTimetable(); } catch (e) { toast(e.message, true); } }));
   app.querySelectorAll('[data-da]').forEach((b) => (b.onclick = async () => { try { await rpc('nn_delete_assignment', { p_user: me.id, p_id: b.dataset.da }); renderTimetable(); } catch (e) { toast(e.message, true); } }));
   app.querySelectorAll('[data-done]').forEach((c) => (c.onchange = async () => { try { await rpc('nn_set_assignment_done', { p_user: me.id, p_id: c.dataset.done, p_done: c.checked }); renderTimetable(); } catch (e) { toast(e.message, true); } }));
+}
+
+/* ---------- Timetable import from a PDF or photo (reads it in the browser, see ttimport.js) ---------- */
+function bindImport(existing) {
+  const out = $('#impOut'); const drop = $('#drop'); const input = $('#ttFile');
+  let rows = [];
+  const step = (text, p = 0) => { out.innerHTML = `<div class="imp-progress"><div class="spinner"></div><div><b>${esc(text)}</b><div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div></div></div>`; };
+  const overlaps = (a, b) => a.day === b.day && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
+  const clashes = (r, i, replace) => {
+    const msgs = [];
+    if (toMin(r.end) <= toMin(r.start)) msgs.push('End is before start');
+    rows.forEach((o, j) => { if (j !== i && o.on && r.on && overlaps(r, o)) msgs.push(`Clashes with ${o.title}`); });
+    if (!replace) existing.forEach((o) => { if (r.on && overlaps(r, { day: o.day, start: o.start_time, end: o.end_time })) msgs.push(`Clashes with ${o.title} already in your week`); });
+    return msgs;
+  };
+  const draw = (info) => {
+    const replace = $('#impReplace') ? $('#impReplace').checked : existing.length > 0;
+    const daysFound = new Set(rows.map((r) => r.day)).size;
+    out.innerHTML = `
+      <div class="imp-head">
+        <div><h3>✨ Found ${rows.length} classes and labs across ${daysFound} day${daysFound === 1 ? '' : 's'}</h3><p class="muted small">${info.how === 'ocr' ? 'Read from the image with text recognition. ' : ''}Check each row, fix anything that looks wrong, untick what you don't need, then add them.</p></div>
+        <div class="actions">${existing.length ? `<label class="chk"><input type="checkbox" id="impReplace" ${replace ? 'checked' : ''}> Replace my current ${existing.length} entries</label>` : ''}<button class="btn btn-glow" id="impSave">Add ${rows.filter((r) => r.on).length} to my timetable</button></div>
+      </div>
+      <div class="imp-table-wrap"><table class="imp-table"><thead><tr><th></th><th>Day</th><th>Start</th><th>End</th><th>Subject</th><th>Type</th><th>Venue</th></tr></thead><tbody>
+      ${rows.map((r, i) => { const c = clashes(r, i, replace); return `<tr class="${r.on ? '' : 'off'} ${c.length ? 'bad' : ''}" style="animation-delay:${Math.min(i, 30) * 18}ms">
+        <td><input type="checkbox" data-i="${i}" data-f="on" ${r.on ? 'checked' : ''} aria-label="Include"></td>
+        <td><select data-i="${i}" data-f="day">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<option value="${d}" ${d === r.day ? 'selected' : ''}>${DAYS[d].slice(0, 3)}</option>`).join('')}</select></td>
+        <td><input type="time" data-i="${i}" data-f="start" value="${r.start}"></td><td><input type="time" data-i="${i}" data-f="end" value="${r.end}"></td>
+        <td><input data-i="${i}" data-f="title" value="${esc(r.title)}" maxlength="80">${c.length ? `<span class="imp-warn">⚠ ${esc(c[0])}</span>` : ''}</td>
+        <td><select data-i="${i}" data-f="kind"><option value="class" ${r.kind === 'class' ? 'selected' : ''}>Class</option><option value="lab" ${r.kind === 'lab' ? 'selected' : ''}>Lab</option></select></td>
+        <td><input data-i="${i}" data-f="venue" value="${esc(r.venue)}" maxlength="60"></td></tr>`; }).join('')}
+      </tbody></table></div>`;
+    out.querySelectorAll('[data-i]').forEach((el) => (el.onchange = () => { const r = rows[el.dataset.i]; const f = el.dataset.f; r[f] = f === 'on' ? el.checked : f === 'day' ? Number(el.value) : el.value; draw(info); }));
+    if ($('#impReplace')) $('#impReplace').onchange = () => draw(info);
+    $('#impSave').onclick = async () => {
+      const pick = rows.filter((r) => r.on);
+      const rep = $('#impReplace') ? $('#impReplace').checked : false;
+      if (!pick.length) { toast('Tick at least one row to add', true); return; }
+      if (pick.some((r, i) => clashes(r, rows.indexOf(r), rep).length)) { toast('Fix or untick the rows marked ⚠ first', true); return; }
+      const btn = $('#impSave'); btn.disabled = true;
+      try {
+        if (rep) { for (const o of existing) await rpc('nn_delete_slot', { p_user: me.id, p_id: o.id }); }
+        let ok = 0; const bad = [];
+        for (const r of pick) {
+          btn.textContent = `Adding ${ok + bad.length + 1} of ${pick.length}…`;
+          try { await rpc('nn_add_slot', { p_user: me.id, p_kind: r.kind, p_title: r.title, p_venue: r.venue, p_day: r.day, p_start: r.start, p_end: r.end }); ok++; }
+          catch (e) { bad.push(`${DAYS[r.day]} ${r.start} ${r.title}: ${e.message}`); }
+        }
+        toast(`🎉 Added ${ok} class${ok === 1 ? '' : 'es'} to your timetable`);
+        await renderTimetable();
+        if (bad.length) $('#impOut').innerHTML = `<div class="alert alert-err" style="margin-top:12px">${bad.length} could not be added:<br>${bad.map(esc).join('<br>')}</div>`;
+        $('.wk') && $('.wk').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    };
+  };
+  const run = async (file) => {
+    if (!file) return;
+    drop.classList.add('busy');
+    try {
+      const res = await NNImport.importFile(file, step);
+      rows = res.slots.map((s) => ({ ...s, on: true }));
+      if (!rows.length) { out.innerHTML = `<div class="alert alert-err" style="margin-top:12px">We couldn't find any periods in this file. Make sure it shows days (Monday…) and period times (9.00 – 9.50). A clear, straight photo works best. You can still add classes by hand below.</div>`; return; }
+      draw(res);
+    } catch (e) { out.innerHTML = `<div class="alert alert-err" style="margin-top:12px">${esc(e.message || 'Could not read this file')}</div>`; }
+    finally { drop.classList.remove('busy'); }
+  };
+  input.onchange = () => run(input.files[0]);
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => run(e.dataTransfer.files[0]));
+  $('#ttSample').onclick = async (e) => {
+    e.preventDefault(); step('Opening the sample timetable…');
+    try { const b = await (await fetch('samples/sample-timetable.pdf')).blob(); run(new File([b], 'sample-timetable.pdf', { type: 'application/pdf' })); } catch { out.innerHTML = '<div class="alert alert-err">Could not open the sample.</div>'; }
+  };
 }
 
 /* Reminder engine: checks every 30 s, fires each reminder once (no duplicates). */
