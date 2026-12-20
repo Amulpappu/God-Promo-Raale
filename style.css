@@ -700,3 +700,19 @@ body:not(.guest) .nav a.nav-about { display: none; }
 @media (min-width: 861px) { .nav { flex-wrap: nowrap; gap: 2px; } .nav a { padding: 6px 9px; font-size: 14.5px; white-space: nowrap; } }
 .prof-top { position: relative; z-index: 1; align-items: flex-start; } .prof-id { padding-top: 66px; } .prof-links { padding-top: 70px; }
 @media (max-width: 860px) { .prof-id, .prof-links { padding-top: 0; } }
+
+/* judge PIN access */
+.auth { gap: 16px; align-content: center; }
+.judge-card { padding: 22px 26px !important; text-align: left; justify-items: stretch; }
+.judge-head { display: flex; gap: 12px; align-items: center; } .judge-head > span { font-size: 26px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); } .judge-head small { display: block; }
+.pin { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 6px; }
+.pin-box { width: 52px; height: 58px; text-align: center; font: 800 24px Sora, Inter, sans-serif; border-radius: 14px; padding: 0; }
+.pin.ok .pin-box { border-color: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.25); }
+.pin.shake { animation: shake .45s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.judge-list { display: grid; gap: 8px; }
+.judge-pick { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 14px; cursor: pointer; font: inherit; color: var(--text); background: rgba(37,99,235,.12); border: 1px solid rgba(96,165,250,.35); animation: rise .35s var(--ease) both; transition: background .2s, transform .15s, border-color .2s; }
+.judge-pick:nth-child(2) { animation-delay: .06s; } .judge-pick:nth-child(3) { animation-delay: .12s; }
+.judge-pick:hover { background: rgba(37,99,235,.28); border-color: #60a5fa; transform: translateX(3px); }
+.judge-pick b { display: block; } .judge-pick small { color: var(--muted); }
+.jp-ico { font-size: 22px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(2,6,23,.5); } .jp-go { margin-left: auto; color: #93c5fd; font-size: 18px; }

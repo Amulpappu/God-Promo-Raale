@@ -67,7 +67,7 @@ The browser never writes to tables directly, so the rules hold even if someone s
 
 ## Try it
 1. Open **https://noteninja-alpha.vercel.app** → **Sign in**.
-2. **Continue with Google / GitHub** and fill in your profile.
+2. **Continue with Google / GitHub** and fill in your profile, or use **Judge access** with the PIN given by the team (Moderator, Senior and Junior demo accounts).
    - Upload a PDF on **Upload** (try `virus.exe` — rejected), a moderator approves it, then find it with the filters, preview, rate and download it.
 3. Open **Timetable** → **Try our sample timetable** (or drop your own PDF/photo) → check the preview → **Add to my timetable**. Then add an overlapping class to see the clash check.
 
