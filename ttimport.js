@@ -313,14 +313,43 @@
     if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = base() + 'assets/vendor/tesseract/tesseract.min.js'; s.onload = () => res(root.Tesseract); s.onerror = () => rej(new Error('Could not load the text reader')); document.head.appendChild(s); });
     return tessP;
   }
-  // OCR reads small text badly: draw photos at least 2400 px wide first.
+  // OCR reads small text badly: draw photos at least 2400 px wide, raise the contrast,
+  // and erase the table's ruled lines (they confuse the text reader).
+  let lastWidth = 0;
   async function upscale(image) {
-    if (!(image instanceof Blob)) return image;
-    const bmp = await createImageBitmap(image);
-    const k = Math.min(3, Math.max(1, 2400 / bmp.width));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    let c = image;
+    if (image instanceof Blob) {
+      const bmp = await createImageBitmap(image);
+      lastWidth = bmp.width;
+      const k = Math.min(4, Math.max(1, 2400 / bmp.width));
+      c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    }
+    cleanForOcr(c);
     return c;
+  }
+  function cleanForOcr(c) {
+    const g = c.getContext('2d'); const W = c.width, H = c.height;
+    const img = g.getImageData(0, 0, W, H); const d = img.data;
+    const gray = new Uint8ClampedArray(W * H); const hist = new Uint32Array(256);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const v = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; gray[j] = v; hist[v | 0]++; }
+    // stretch contrast between the 1st and 99th percentile
+    let lo = 0, hi = 255, acc = 0; const n = W * H;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.01) { lo = v; break; } }
+    acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.01) { hi = v; break; } }
+    const span = Math.max(1, hi - lo);
+    for (let j = 0; j < n; j++) gray[j] = Math.max(0, Math.min(255, ((gray[j] - lo) * 255) / span));
+    const dark = (j) => gray[j] < 150;
+    const kill = new Uint8Array(n);
+    const minH = Math.round(W * 0.04), minV = Math.round(H * 0.04);
+    for (let y = 0; y < H; y++) { let s = -1; for (let x = 0; x <= W; x++) { const on = x < W && dark(y * W + x); if (on && s < 0) s = x; if (!on && s >= 0) { if (x - s >= minH) for (let k = s; k < x; k++) kill[y * W + k] = 1; s = -1; } } }
+    for (let x = 0; x < W; x++) { let s = -1; for (let y = 0; y <= H; y++) { const on = y < H && dark(y * W + x); if (on && s < 0) s = y; if (!on && s >= 0) { if (y - s >= minV) for (let k = s; k < y; k++) kill[k * W + x] = 1; s = -1; } } }
+    for (let j = 0, i = 0; j < n; j++, i += 4) {
+      let v = gray[j];
+      if (kill[j] || (j % W > 0 && kill[j - 1]) || (j % W < W - 1 && kill[j + 1]) || (j >= W && kill[j - W]) || (j < n - W && kill[j + W])) v = 255;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
   }
   async function ocr(image, onStep) {
     image = await upscale(image);
@@ -365,7 +394,7 @@
     });
     if (items.map((i) => i.s).join('').length >= 20) return { items, how: 'text' };
     onStep && onStep('This PDF is a scan, reading it like a photo…', 0);
-    const scale = 3; const v2 = page.getViewport({ scale });
+    lastWidth = 0; const scale = 3; const v2 = page.getViewport({ scale });
     const canvas = document.createElement('canvas'); canvas.width = v2.width; canvas.height = v2.height;
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: v2 }).promise;
     return { items: await ocr(canvas, onStep), how: 'ocr' };
@@ -381,6 +410,7 @@
     const { items, how } = await readFile(file, onStep);
     onStep && onStep('Finding days, periods and subjects…', 1);
     const res = parse(items);
+    if (how === 'ocr' && lastWidth && lastWidth < 1200) res.smallImage = lastWidth;
     const lines = toRows(items).rows.slice(0, 18).map((r) => r.chunks.map((c) => c.s).join('   '));
     return { ...res, how, preview: lines, defaults: DEFAULT_PERIODS.map(([a, b]) => [hhmm(a), hhmm(b)]) };
   }

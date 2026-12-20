@@ -19,6 +19,12 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
 let me = store.get('nn_user');
+// The sign-in token carries the Google/GitHub profile photo and provider; read them in the browser.
+function tokenInfo(token) {
+  try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); const m = p.user_metadata || {}; return { avatar: m.avatar_url || m.picture || null, email: p.email || m.email || null, provider: (p.app_metadata && p.app_metadata.provider) || null }; } catch { return {}; }
+}
+if (me && !me.avatar && store.get('nn_token')) { const t = tokenInfo(store.get('nn_token')); if (t.avatar) { me = { ...me, avatar: t.avatar, email: me.email || t.email, provider: t.provider }; store.set('nn_user', me); } }
+const photo = (u, size = 40, cls = '') => (u && u.avatar ? `<img class="ava-img ${cls}" src="${esc(u.avatar)}" alt="" width="${size}" height="${size}" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ava',textContent:'${esc((u.name || '?')[0]).toUpperCase()}'}))">` : avatar(u ? u.name : '?', size));
 let pollTimer = null;
 
 /* ---------- API ---------- */
@@ -86,7 +92,8 @@ function needSignIn(what) {
 function setNav(route) {
   document.querySelectorAll('.nav a[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route));
   $('#navModerate').hidden = !(me && me.role === 'moderator');
-  $('#navUser').textContent = me ? `${me.name.split(' (')[0]}` : 'Sign in';
+  $('#navUser').innerHTML = me ? `${photo(me, 24, 'nav-ava')}<span>${esc(me.name.split(' (')[0].split(' ')[0])}</span>` : 'Sign in';
+  $('#navUser').classList.toggle('has-user', !!me);
   $('#navUser').href = me ? '#/profile' : '#/signin';
   $('#bellBtn').hidden = !me;
   if (me) refreshBell();
@@ -102,6 +109,7 @@ const routes = [
   [/^\/$/, '', renderLanding],
   [/^\/dashboard$/, 'home', renderDashboard],
   [/^\/help$/, 'help', renderHelp],
+  [/^\/about$/, 'about', renderAbout],
   [/^\/notes$/, 'notes', renderCatalogue],
   [/^\/upload$/, 'upload', renderUpload],
   [/^\/resource\/([\w-]+)$/, 'notes', renderResource],
@@ -125,7 +133,7 @@ async function router() {
   const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
   document.body.classList.toggle('guest', !me);
   document.body.classList.toggle('on-landing', path === '/');
-  if (!me && !['/', '/signin'].includes(path) && !/^\/signout/.test(path)) { location.replace('#/signin'); return; }
+  if (!me && !['/', '/signin', '/about'].includes(path) && !/^\/signout/.test(path)) { location.replace('#/signin'); return; }
   for (const [re, nav, fn] of routes) {
     const m = path.match(re);
     if (m) {
@@ -170,14 +178,14 @@ async function finishOAuth() {
   try {
     const p = await rpc('nn_auth_profile', {}, token);
     if (p.needs_profile) return renderProfileSetup(p, token);
-    me = { id: p.id, name: p.name, department: p.department, year: p.year, role: p.role };
+    me = { id: p.id, name: p.name, department: p.department, year: p.year, role: p.role, ...tokenInfo(token) };
     store.set('nn_user', me); toast(`Welcome, ${me.name}`); location.hash = '#/dashboard';
   } catch (e) { app.innerHTML = errorBox(e); }
 }
 function profileFields(p = {}) {
   return `<div class="form-row">
       <label class="field">Full name<input name="name" maxlength="60" value="${esc(p.name || '')}" required></label>
-      <label class="field">I am a<select name="role"><option value="junior" ${p.role === 'junior' ? 'selected' : ''}>Junior (I want resources)</option><option value="senior" ${p.role === 'senior' ? 'selected' : ''}>Senior (I want to share)</option></select></label>
+      <label class="field">I am a${p.role === 'moderator' ? '<select name="role" disabled><option value="moderator" selected>Moderator</option></select>' : `<select name="role"><option value="junior" ${p.role === 'junior' ? 'selected' : ''}>Junior (I want resources)</option><option value="senior" ${p.role === 'senior' ? 'selected' : ''}>Senior (I want to share)</option></select>`}</label>
     </div>
     <div class="form-row">
       <label class="field">Department<select name="department">${DEPARTMENTS.map((d) => `<option ${p.department === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
@@ -195,25 +203,114 @@ function renderProfileSetup(p, token) {
     e.preventDefault(); const f = new FormData(e.target);
     try {
       const r = await rpc('nn_auth_create_profile', { p_name: f.get('name'), p_department: f.get('department'), p_year: Number(f.get('year')), p_role: f.get('role'), p_github: f.get('github'), p_linkedin: f.get('linkedin') }, token);
-      me = { id: r.id, name: r.name, department: r.department, year: r.year, role: r.role };
+      me = { id: r.id, name: r.name, department: r.department, year: r.year, role: r.role, ...tokenInfo(token) };
       store.set('nn_user', me); toast('Profile created'); location.hash = '#/dashboard';
     } catch (err) { $('#psErr').textContent = err.message; }
   };
 }
 async function renderProfile() {
   if (!me) return needSignIn('My profile');
-  const [p] = await rpc('nn_get_profile', { p_id: me.id });
-  app.innerHTML = `<div class="head"><div><h1>My profile</h1><p class="muted">${roleBadge(p.role)} ${esc(p.department)} · Year ${p.year}</p></div><a class="btn btn-quiet" href="#/signout">Sign out</a></div>
-    <form class="form card" id="pf" novalidate>${profileFields(p)}<p class="err" id="pfErr"></p><div><button class="btn">Save profile</button></div></form>`;
+  const [[p], ups, bms, slots, rooms] = await Promise.all([
+    rpc('nn_get_profile', { p_id: me.id }), rpc('nn_my_uploads', { p_user: me.id }).catch(() => []), rpc('nn_my_bookmarks', { p_user: me.id }).catch(() => []),
+    rpc('nn_list_slots', { p_user: me.id }).catch(() => []), getRooms().catch(() => []),
+  ]);
+  const verified = ups.filter((u) => u.status === 'approved').length;
+  const joined = rooms.filter((r) => r.joined);
+  const prov = me.provider === 'github' ? 'GitHub' : me.provider === 'google' ? 'Google' : 'Google or GitHub';
+  const since = p.created_at ? new Date(p.created_at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : '';
+  app.innerHTML = `
+    <section class="prof card">
+      <div class="prof-cover"><span class="prof-cover-grid"></span></div>
+      <div class="prof-top">
+        <div class="prof-photo">${photo({ ...me, name: p.name }, 112, 'big')}</div>
+        <div class="prof-id">
+          <h1>${esc(p.name)}</h1>
+          <p class="prof-sub">${roleBadge(p.role)}<span>${esc(p.department)}</span><span>Year ${p.year}</span><span>Rathinam Technical Campus</span></p>
+          <p class="prof-meta muted small">${me.email ? `✉ ${esc(me.email)}` : ''}${since ? ` · Member since ${since}` : ''}</p>
+        </div>
+        <div class="prof-links">${p.github_url ? `<a class="btn btn-quiet btn-sm" href="${esc(p.github_url)}" target="_blank" rel="noopener">GitHub ↗</a>` : ''}${p.linkedin_url ? `<a class="btn btn-quiet btn-sm" href="${esc(p.linkedin_url)}" target="_blank" rel="noopener">LinkedIn ↗</a>` : ''}</div>
+      </div>
+      <div class="prof-stats">
+        <a href="#/my"><b data-count="${ups.length}">0</b><span>Uploads</span></a>
+        <a href="#/my"><b data-count="${verified}">0</b><span>Verified</span></a>
+        <a href="#/my"><b data-count="${bms.length}">0</b><span>Bookmarks</span></a>
+        <a href="#/community"><b data-count="${joined.length}">0</b><span>Communities</span></a>
+        <a href="#/timetable"><b data-count="${slots.length}">0</b><span>Classes</span></a>
+      </div>
+    </section>
+    <div class="prof-grid">
+      <form class="card prof-form" id="pf" novalidate>
+        <div class="list-row"><h2>Edit profile</h2><span class="muted small">Shown to other students</span></div>
+        ${profileFields(p)}
+        <p class="err" id="pfErr"></p>
+        <div class="actions"><button class="btn" id="pfBtn">Save changes</button></div>
+      </form>
+      <aside class="prof-side">
+        <section class="card"><h3>Account</h3>
+          <div class="acct-row"><span class="acct-ico">${me.provider === 'github' ? '🐙' : '🔐'}</span><div><b>Signed in with ${prov}</b><small class="muted">Your photo and email come from this account.</small></div></div>
+          <a class="btn btn-quiet btn-block" href="#/signout" style="margin-top:12px">Sign out</a></section>
+        ${joined.length ? `<section class="card"><h3>Your communities</h3><div class="prof-rooms">${joined.slice(0, 6).map((r) => `<a href="#/community/${r.id}" class="pill">${roomEmoji(r.name)} ${esc(r.code)}</a>`).join('')}</div></section>` : ''}
+      </aside>
+    </div>`;
+  countUp(app);
   $('#pf').onsubmit = async (e) => {
-    e.preventDefault(); const f = new FormData(e.target);
+    e.preventDefault(); const f = new FormData(e.target); const btn = $('#pfBtn');
+    btn.classList.add('loading');
     try {
-      await rpc('nn_update_profile', { p_user: me.id, p_name: f.get('name'), p_department: f.get('department'), p_year: Number(f.get('year')), p_role: f.get('role'), p_github: f.get('github'), p_linkedin: f.get('linkedin') });
+      await rpc('nn_update_profile', { p_user: me.id, p_name: f.get('name'), p_department: f.get('department'), p_year: Number(f.get('year')), p_role: f.get('role') || 'junior', p_github: f.get('github'), p_linkedin: f.get('linkedin') });
       me = { ...me, name: f.get('name').trim(), department: f.get('department'), year: Number(f.get('year')), role: me.role === 'moderator' ? 'moderator' : f.get('role') };
-      store.set('nn_user', me); setNav('profile'); toast('Profile saved');
+      store.set('nn_user', me); setNav('profile'); toast('✓ Profile saved'); renderProfile();
     } catch (err) { $('#pfErr').textContent = err.message; }
+    finally { btn.classList.remove('loading'); }
   };
 }
+
+/* ---------- About us (public) ---------- */
+function renderAbout() {
+  const team = [
+    { name: 'Lohith K', role: 'Team Lead', what: 'Came up with NoteNinja and built the front end and the back end: the database rules, sign-in, uploads and the timetable engine.', tags: ['Idea', 'Front end', 'Back end'], avatar: 'https://github.com/Amulpappu.png?size=200', links: [['GitHub', 'https://github.com/Amulpappu'], ['LinkedIn', 'https://www.linkedin.com/in/lohith-k-b1331a3a8'], ['Portfolio', 'https://lohith-portfolio-ten.vercel.app']] },
+    { name: 'Keshav Pranav M R', role: 'Features & AI', what: 'Built the features and AI tools, including Ask Ninja, the assistant that answers doubts and knows your timetable.', tags: ['Features', 'AI tools', 'Ask Ninja'], links: [] },
+    { name: 'Harini C N', role: 'Design & Testing', what: 'Designed the screens and tested every flow: uploads, invalid files, filters, clashes and reminders.', tags: ['Design', 'Testing', 'Quality'], links: [] },
+  ];
+  app.innerHTML = `
+    <section class="about-hero">
+      <span class="land-kicker"><img src="assets/icon-192.png" alt="" width="22" height="22"> Team GOD PROMO</span>
+      <h1>Built by students,<br><span class="lt-grad">for students.</span></h1>
+      <p class="land-lead">We are first-year B.E. CSE students at Rathinam Technical Campus, Coimbatore. In our first semester we kept asking seniors for notes on WhatsApp and missing class changes. NoteNinja is the app we wished we had.</p>
+    </section>
+    <section class="about-stats">
+      <div class="card"><b>Top 5</b><span>IT HAPPENS @ RAALE #14 finalist</span></div>
+      <div class="card"><b>3 hours</b><span>to build the first version</span></div>
+      <div class="card"><b>2 in 1</b><span>challenges in one dashboard</span></div>
+      <div class="card"><b data-count="27">0</b><span>database tests passing</span></div>
+    </section>
+    <h2 class="sec-title">The team</h2>
+    <section class="team">${team.map((m, i) => `
+      <article class="card member reveal">
+        <div class="member-photo">${m.avatar ? `<img src="${m.avatar}" alt="${esc(m.name)}" width="96" height="96" referrerpolicy="no-referrer" onerror="this.outerHTML='${avatar(m.name, 96).replace(/'/g, '&#39;').replace(/"/g, '&quot;')}'">` : avatar(m.name, 96)}${i === 0 ? '<span class="lead-badge">★ Lead</span>' : ''}</div>
+        <h3>${esc(m.name)}</h3><p class="member-role">${esc(m.role)}</p>
+        <p class="muted small">${esc(m.what)}</p>
+        <div class="member-tags">${m.tags.map((t) => `<span class="pill">${t}</span>`).join('')}</div>
+        ${m.links.length ? `<div class="member-links">${m.links.map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l} ↗</a>`).join('')}</div>` : ''}
+      </article>`).join('')}</section>
+    <h2 class="sec-title">Our story</h2>
+    <ol class="story-line">
+      <li class="reveal"><b>19 Nov 2026 · Build day</b><p>At IT HAPPENS @ RAALE #14 we chose both challenges, senior-to-junior knowledge sharing and a smart timetable, and built one dashboard for them in 3 hours.</p></li>
+      <li class="reveal"><b>Nov – Dec · Real users</b><p>Google and GitHub sign-in, a moderator panel, communities, chat and Ask Ninja turned the prototype into a real campus app.</p></li>
+      <li class="reveal"><b>20 Dec · Selected for the top 5</b><p>We added timetable import from PDFs and photos, a new design and Discord-style communities for 13 departments.</p></li>
+      <li class="reveal"><b>Next</b><p>Open NoteNinja to every department at Rathinam, with teachers verifying notes and the college timetable loaded for each class.</p></li>
+    </ol>
+    <h2 class="sec-title">What we believe</h2>
+    <div class="grid">
+      <div class="card feat reveal"><span class="feat-ico">✅</span><h3>Checked, not just shared</h3><p class="muted">Every upload is approved by a moderator before juniors see it.</p></div>
+      <div class="card feat reveal"><span class="feat-ico">🔒</span><h3>Private by default</h3><p class="muted">Files sit in private storage. Your timetable PDF never leaves your device.</p></div>
+      <div class="card feat reveal"><span class="feat-ico">⚡</span><h3>Fast for real students</h3><p class="muted">Works on any phone browser, no app to install, no build step to run.</p></div>
+    </div>
+    <section class="cta-band card reveal"><div><h2>Built with</h2><p class="muted">HTML · CSS · JavaScript · Supabase (PostgreSQL, Auth, Storage, Edge Functions) · Gemini · pdf.js · Tesseract.js · Vercel</p></div>
+      <a class="btn btn-quiet btn-lg" href="https://github.com/Amulpappu/God-Promo-Raale" target="_blank" rel="noopener">View the code ↗</a></section>`;
+  countUp(app); reveal(app);
+}
+
 function links(p) {
   return `${p.github_url ? `<a class="icon-link" href="${esc(p.github_url)}" target="_blank" rel="noopener" aria-label="GitHub">GitHub</a>` : ''}${p.linkedin_url ? `<a class="icon-link" href="${esc(p.linkedin_url)}" target="_blank" rel="noopener" aria-label="LinkedIn">LinkedIn</a>` : ''}`;
 }
@@ -373,7 +470,7 @@ function reveal(scope) {
 
 /* ---------- Dashboard: both challenges in one place ---------- */
 async function renderDashboard() {
-  const greeting = me ? `Hi ${esc(me.name.split(' (')[0])} 👋` : 'Welcome to NoteNinja';
+  const greeting = me ? `${photo(me, 52, 'hero-ava')}<span>Hi ${esc(me.name.split(' (')[0].split(' ')[0])} 👋</span>` : 'Welcome to NoteNinja';
   const [latest, slots, tasks] = await Promise.all([
     rpc('nn_search_resources', { p_sort: 'newest' }),
     me ? rpc('nn_list_slots', { p_user: me.id }) : [],
@@ -859,11 +956,12 @@ function bindImport(existing) {
       rows = res.slots.map((s) => ({ ...s, on: true }));
       ptimes = Array.from({ length: res.periods || 0 }, (_, k) => [...(res.defaults[k] || res.defaults[res.defaults.length - 1])]);
       if (!rows.length) {
-        out.innerHTML = `<div class="alert alert-err" style="margin-top:12px"><b>We couldn't find the timetable grid in this file.</b> NoteNinja needs to see the <b>day names</b> (Mon, Tuesday…) and the <b>period times</b> (9.00 – 9.50) or period numbers (I, II, III). Try the college PDF, or a straight, bright photo of only the table. You can still add classes by hand below.</div>
+        out.innerHTML = `${res.smallImage ? `<div class="alert alert-info" style="margin-top:12px">📷 This image is only <b>${res.smallImage} px</b> wide, so the letters are too small to read. Use the original PDF, or a phone photo of the printed timetable (phone photos are 3000+ px).</div>` : ''}<div class="alert alert-err" style="margin-top:12px"><b>We couldn't find the timetable grid in this file.</b> NoteNinja needs to see the <b>day names</b> (Mon, Tuesday…) and the <b>period times</b> (9.00 – 9.50) or period numbers (I, II, III). Try the college PDF, or a straight, bright photo of only the table. You can still add classes by hand below.</div>
           ${res.preview && res.preview.length ? `<details class="imp-read"><summary>See what NoteNinja could read (${res.how === 'ocr' ? 'text recognition' : 'PDF text'})</summary><pre>${esc(res.preview.join('\n'))}</pre></details>` : '<p class="small muted" style="margin-top:8px">No text could be read at all. The file may be blank or very blurry.</p>'}`;
         return;
       }
       draw(res);
+      if (res.smallImage) out.insertAdjacentHTML('afterbegin', `<div class="alert alert-info" style="margin-top:12px">📷 This image is small (${res.smallImage} px wide), so some cells may be misread. Check the rows below, or use the PDF for a perfect import.</div>`);
     } catch (e) { out.innerHTML = `<div class="alert alert-err" style="margin-top:12px">${esc(e.message || 'Could not read this file')}</div>`; }
     finally { drop.classList.remove('busy'); }
   };
@@ -1046,7 +1144,7 @@ async function renderCommunityRoom(sid) {
           ${room.joined ? '<button class="btn btn-quiet btn-sm" id="leave">Leave</button>' : `<button class="btn btn-sm" id="join">＋ Join room</button>`}</header>
         ${canRead ? `
         <form class="composer card" id="comp">
-          ${avatar(me.name, 42)}
+          ${photo(me, 42)}
           <div class="comp-body">
             <b class="small">${esc(me.name)}</b>
             <textarea name="body" rows="2" maxlength="1000" placeholder="Start a thread: ask a doubt, share a tip…" aria-label="Write a post"></textarea>
@@ -1085,7 +1183,7 @@ async function renderCommunityRoom(sid) {
   const postHTML = (p, replies) => `
     <article class="post card ${p.pinned ? 'pinned' : ''}" data-id="${p.id}">
       ${p.pinned ? '<div class="pin-tag">📌 Pinned by a moderator</div>' : ''}
-      <div class="post-row">${avatar(p.user_name)}
+      <div class="post-row">${p.user_id === me.id || p.user_name === me.name ? photo(me) : avatar(p.user_name)}
         <div class="post-main">
           <div class="post-who"><b>${esc(p.user_name)}</b>${roleBadge(p.user_role)}<span class="muted small">${esc(p.user_dept || '')}${p.user_year ? ' · Y' + p.user_year : ''} · ${ago(p.created_at)}</span><span class="tag tag-${p.tag}">${TAGS[p.tag][0]} ${TAGS[p.tag][1]}</span></div>
           ${p.body ? `<div class="post-body">${linkify(p.body)}</div>` : ''}
@@ -1098,7 +1196,7 @@ async function renderCommunityRoom(sid) {
           </div>
           ${openThreads.has(p.id) ? `<div class="thread">${replies.map((r) => `<div class="reply">${avatar(r.user_name, 30)}<div><div class="post-who"><b>${esc(r.user_name)}</b>${roleBadge(r.user_role)}<span class="muted small">${ago(r.created_at)}</span></div><div class="post-body">${linkify(r.body)}</div>
               <div class="post-acts sm"><button class="act like ${r.liked ? 'on' : ''}" data-like="${r.id}"><span class="heart">${r.liked ? '❤️' : '🤍'}</span><span>${r.likes}</span></button>${mod ? `<button class="act danger" data-del="${r.id}">🗑</button>` : ''}</div></div></div>`).join('')}
-            <form class="reply-form" data-reply="${p.id}">${avatar(me.name, 30)}<input name="body" maxlength="1000" placeholder="Reply to ${esc(p.user_name.split(' ')[0])}…" aria-label="Reply"><button class="btn btn-sm">Reply</button></form></div>` : ''}
+            <form class="reply-form" data-reply="${p.id}">${photo(me, 30)}<input name="body" maxlength="1000" placeholder="Reply to ${esc(p.user_name.split(' ')[0])}…" aria-label="Reply"><button class="btn btn-sm">Reply</button></form></div>` : ''}
         </div></div>
     </article>`;
   const drawFeed = () => {
