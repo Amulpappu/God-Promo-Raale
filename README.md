@@ -5,7 +5,13 @@
 **IT HAPPENS @ RAALE #14** · Centre of Excellence, Rathinam Technical Campus · 19 Nov 2026
 **Team GOD PROMO:** Lohith K (Team Lead) · Keshav Pranav M R · Harini C N
 
-## What it does
+<p align="center"><picture><source media="(max-width: 600px)" srcset=".github/readme/short-phone.webp"><img src=".github/readme/short.webp" width="100%" alt="Juniors lose seniors&#x27; notes in WhatsApp groups and miss classes and deadlines. Seniors share notes, papers and tips; moderators verify them first. A timetable with clash checks, deadlines and reminders. Every rule is enforced in the database, not only on the page."></picture></p>
+
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-1-phone.webp"><img src=".github/readme/title-1.webp" width="100%" alt="A look inside"></picture></h3>
+
+<p align="center"><img src=".github/readme/look.webp" width="100%" alt="NoteNinja home page"></p>
+
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-2-phone.webp"><img src=".github/readme/title-2.webp" width="100%" alt="What it does"></picture></h3>
 
 ### Challenge 01 — Senior-to-Junior Knowledge Sharing
 - Seniors upload **notes, previous question papers and tips** with title, type, subject and semester.
@@ -29,7 +35,7 @@
 - **Help search**: a search-engine style help page with instant suggestions, a quick answer, "People also ask" and matching verified notes.
 - **Ask Ninja** assistant: answers live questions with Gemini through a Supabase Edge Function (`supabase/functions/nn-ask`, key kept as a server secret), and instantly answers "next class", "what's due", "find notes for…" and "study plan" from the student's own data. Without the key it falls back to the FAQ.
 
-## How it works
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-3-phone.webp"><img src=".github/readme/title-3.webp" width="100%" alt="How it works"></picture></h3>
 
 ```
 Browser (HTML/CSS/JS on Vercel)
@@ -44,7 +50,7 @@ Supabase ── Auth (Google, GitHub)
 
 The browser never writes to tables directly, so the rules hold even if someone skips the website.
 
-## Rules
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-4-phone.webp"><img src=".github/readme/title-4.webp" width="100%" alt="Rules"></picture></h3>
 
 | Rule | Where it is enforced |
 |---|---|
@@ -57,19 +63,33 @@ The browser never writes to tables directly, so the rules hold even if someone s
 | Personal chat only after a connection is accepted | Database function |
 | Uploader emails never shown | Database function |
 
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-5-phone.webp"><img src=".github/readme/title-5.webp" width="100%" alt="Try it"></picture></h3>
+
+1. Open **https://noteninja-alpha.vercel.app** → **Sign in**.
+2. **Continue with Google / GitHub** and fill in your profile, or use **Judge access** with the PIN given by the team (Moderator, Senior and Junior demo accounts).
+   - Upload a PDF on **Upload** (try `virus.exe` — rejected), a moderator approves it, then find it with the filters, preview, rate and download it.
+3. Open **Timetable** → **Try our sample timetable** (or drop your own PDF/photo) → check the preview → **Add to my timetable**. Then add an overlapping class to see the clash check.
+
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-6-phone.webp"><img src=".github/readme/title-6.webp" width="100%" alt="Team"></picture></h3>
+
+| Member | Role |
+|---|---|
+| **Lohith K** (Team Lead) | Idea, front end and back end |
+| **Keshav Pranav M R** | Features and AI tools (Ask Ninja) |
+| **Harini C N** | Design and testing |
+
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-7-phone.webp"><img src=".github/readme/title-7.webp" width="100%" alt="Tech"></picture></h3>
+
+HTML · CSS · JavaScript · Supabase (Postgres, Auth, Storage) · pdf.js · Tesseract.js · Vercel · Built with the help of Google Antigravity and Claude.
+
+<h3><picture><source media="(max-width: 600px)" srcset=".github/readme/title-8-phone.webp"><img src=".github/readme/title-8.webp" width="100%" alt="For developers"></picture></h3>
+
 <details>
 <summary><b>Testing</b></summary>
 
 27 server-side tests run directly against the database functions — **27 / 27 pass** (uploads, search, reviews, communities, connections, chat, timetable, moderation).
 
 </details>
-
-## Try it
-
-1. Open **https://noteninja-alpha.vercel.app** → **Sign in**.
-2. **Continue with Google / GitHub** and fill in your profile, or use **Judge access** with the PIN given by the team (Moderator, Senior and Junior demo accounts).
-   - Upload a PDF on **Upload** (try `virus.exe` — rejected), a moderator approves it, then find it with the filters, preview, rate and download it.
-3. Open **Timetable** → **Try our sample timetable** (or drop your own PDF/photo) → check the preview → **Add to my timetable**. Then add an overlapping class to see the clash check.
 
 <details>
 <summary><b>Ask Ninja live AI (one-time setup)</b></summary>
@@ -88,18 +108,6 @@ npx serve .
 Then open http://localhost:3000.
 
 </details>
-
-## Team
-
-| Member | Role |
-|---|---|
-| **Lohith K** (Team Lead) | Idea, front end and back end |
-| **Keshav Pranav M R** | Features and AI tools (Ask Ninja) |
-| **Harini C N** | Design and testing |
-
-## Tech
-
-HTML · CSS · JavaScript · Supabase (Postgres, Auth, Storage) · pdf.js · Tesseract.js · Vercel · Built with the help of Google Antigravity and Claude.
 
 ---
 
