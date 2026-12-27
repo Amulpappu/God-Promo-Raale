@@ -1,15 +1,9 @@
-<p align="center"><img src="assets/logo-wordmark.png" alt="NoteNinja" width="420"></p>
+<p align="center"><img src=".github/readme/banner.webp" width="100%" alt="NoteNinja: Seniors' notes and a smart timetable, in one place"></p>
 
-<p align="center"><b>One campus dashboard: seniors' notes for juniors + a smart timetable that reminds you on time.</b></p>
-
-<p align="center">
-  <a href="https://noteninja-alpha.vercel.app"><b>🌐 Live website: noteninja-alpha.vercel.app</b></a>
-</p>
+<p align="center"><a href="https://noteninja-alpha.vercel.app"><img src=".github/readme/live.webp" width="290" alt="Open the live site"></a></p>
 
 **IT HAPPENS @ RAALE #14** · Centre of Excellence, Rathinam Technical Campus · 19 Nov 2026
 **Team GOD PROMO:** Lohith K (Team Lead) · Keshav Pranav M R · Harini C N
-
----
 
 ## What it does
 
@@ -51,6 +45,7 @@ Supabase ── Auth (Google, GitHub)
 The browser never writes to tables directly, so the rules hold even if someone skips the website.
 
 ## Rules
+
 | Rule | Where it is enforced |
 |---|---|
 | Title, type and subject required; empty files rejected | Browser + database function |
@@ -62,26 +57,40 @@ The browser never writes to tables directly, so the rules hold even if someone s
 | Personal chat only after a connection is accepted | Database function |
 | Uploader emails never shown | Database function |
 
-## Testing
+<details>
+<summary><b>Testing</b></summary>
+
 27 server-side tests run directly against the database functions — **27 / 27 pass** (uploads, search, reviews, communities, connections, chat, timetable, moderation).
 
+</details>
+
 ## Try it
+
 1. Open **https://noteninja-alpha.vercel.app** → **Sign in**.
 2. **Continue with Google / GitHub** and fill in your profile, or use **Judge access** with the PIN given by the team (Moderator, Senior and Junior demo accounts).
    - Upload a PDF on **Upload** (try `virus.exe` — rejected), a moderator approves it, then find it with the filters, preview, rate and download it.
 3. Open **Timetable** → **Try our sample timetable** (or drop your own PDF/photo) → check the preview → **Add to my timetable**. Then add an overlapping class to see the clash check.
 
-## Ask Ninja live AI (one-time setup)
+<details>
+<summary><b>Ask Ninja live AI (one-time setup)</b></summary>
+
 Supabase dashboard → **Edge Functions → Secrets** → add `GEMINI_API_KEY` (free key from Google AI Studio). Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`).
 
-## Run locally
+</details>
+
+<details>
+<summary><b>Run locally</b></summary>
+
 No build step is needed:
 ```
 npx serve .
 ```
 Then open http://localhost:3000.
 
+</details>
+
 ## Team
+
 | Member | Role |
 |---|---|
 | **Lohith K** (Team Lead) | Idea, front end and back end |
@@ -89,4 +98,14 @@ Then open http://localhost:3000.
 | **Harini C N** | Design and testing |
 
 ## Tech
+
 HTML · CSS · JavaScript · Supabase (Postgres, Auth, Storage) · pdf.js · Tesseract.js · Vercel · Built with the help of Google Antigravity and Claude.
+
+---
+
+<p align="center">
+  <a href="https://github.com/Amulpappu"><img src=".github/readme/more.webp" width="290" alt="More projects by Lohith"></a>
+  <a href="https://lohith-portfolio-ten.vercel.app"><img src=".github/readme/portfolio.webp" width="290" alt="See my portfolio"></a>
+</p>
+
+<p align="center">Built by <b>Lohith K</b>, B.E. CSE (Cyber Security) student at Rathinam Technical Campus. <a href="https://www.linkedin.com/in/lohith-k-b1331a3a8">LinkedIn</a></p>
